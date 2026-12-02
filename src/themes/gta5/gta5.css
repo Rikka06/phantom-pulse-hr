@@ -1,0 +1,610 @@
+/* GTA5 Los Santos HUD — Scoped Styles (.gta-*) */
+
+.gta-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: Impact, 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue',
+    'Microsoft YaHei', sans-serif;
+  color: #ffffff;
+  isolation: isolate;
+}
+
+.gta-stage.is-desaturated .gta-hud-layer,
+.gta-stage.is-desaturated .gta-backdrop {
+  filter: grayscale(0.88) contrast(1.18) brightness(0.68);
+  transition: filter 0.35s ease;
+}
+
+.gta-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(36, 54, 42, 0.36) 0%, transparent 56%),
+    linear-gradient(180deg, #0b1014 0%, #070a0d 55%, #050708 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.gta-backdrop-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.14;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(circle at 50% 48%, #000 18%, transparent 78%);
+}
+
+.gta-skyline-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 36%;
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.gta-siren-wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.25s ease;
+}
+
+.gta-siren-wash.is-wanted {
+  animation: gta-siren-strobe var(--gta-strobe-ms, 650ms) steps(2, end) infinite;
+}
+
+@keyframes gta-siren-strobe {
+  0% {
+    background: radial-gradient(
+      circle at 12% 14%,
+      rgba(224, 50, 50, 0.24) 0%,
+      transparent 44%
+    );
+  }
+  50% {
+    background: radial-gradient(
+      circle at 88% 14%,
+      rgba(93, 181, 229, 0.24) 0%,
+      transparent 44%
+    );
+  }
+}
+
+.gta-hud-layer {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gta-hud-layer button,
+.gta-interactive {
+  pointer-events: auto;
+}
+
+/* Text stroke & Rockstar drop shadow */
+.gta-stroke {
+  text-shadow:
+    -1.5px -1.5px 0 #000000,
+    1.5px -1.5px 0 #000000,
+    -1.5px 1.5px 0 #000000,
+    1.5px 1.5px 0 #000000,
+    0 3px 6px rgba(0, 0, 0, 0.85);
+}
+
+/* ============================================================
+   Top-Right Wanted Stars + Cash + District
+   ============================================================ */
+.gta-top-right {
+  position: absolute;
+  top: max(62px, calc(env(safe-area-inset-top) + 56px));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.gta-top-right.is-hud-hidden {
+  top: max(18px, env(safe-area-inset-top));
+}
+
+.gta-stars-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(0, 0, 0, 0.85);
+  cursor: pointer;
+}
+
+.gta-star-svg {
+  width: clamp(20px, 2.4vw, 28px);
+  height: clamp(20px, 2.4vw, 28px);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.9));
+  transition: transform 0.14s ease;
+}
+
+.gta-star-svg.is-active {
+  transform: scale(1.06);
+}
+
+.gta-cash-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.gta-cash-value {
+  font-size: clamp(22px, 2.8vw, 34px);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #359a47;
+  font-variant-numeric: tabular-nums;
+}
+
+.gta-cash-delta {
+  font-size: 14px;
+  font-weight: 800;
+  color: #8ce399;
+  animation: gta-cash-pop 0.9s ease-out forwards;
+}
+
+@keyframes gta-cash-pop {
+  0% {
+    opacity: 1;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+.gta-district-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: rgba(8, 10, 12, 0.72);
+  border-left: 3px solid #359a47;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: 'Arial Narrow', 'Roboto Condensed', 'Microsoft YaHei', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.gta-district-name {
+  color: #ffffff;
+}
+
+.gta-district-sep {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.gta-protagonist-tag {
+  font-weight: 800;
+}
+
+/* ============================================================
+   Center Tactical Reticle & Live BPM Core
+   ============================================================ */
+.gta-center-core {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.gta-reticle-wrap {
+  position: relative;
+  width: clamp(190px, 28vw, 270px);
+  height: clamp(190px, 28vw, 270px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.gta-reticle-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.gta-bpm-readout {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.gta-bpm-number {
+  font-size: clamp(54px, 7.2vw, 88px);
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.94;
+}
+
+.gta-bpm-unit-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-family: 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.gta-delta-chip {
+  padding: 1px 6px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid currentColor;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.gta-zone-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  background: rgba(0, 0, 0, 0.78);
+  border: 2px solid #000000;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  font-family: 'Arial Narrow', 'Roboto Condensed', 'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.gta-zone-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* ============================================================
+   Bottom-Left Authentic Radar Minimap + 3-Bar Split Dock
+   ============================================================ */
+.gta-radar-dock {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: clamp(210px, 22vw, 272px);
+  display: flex;
+  flex-direction: column;
+  background: #000000;
+  border: 3px solid #000000;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.72);
+  cursor: pointer;
+}
+
+.gta-radar-screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.55 / 1;
+  background: #101512;
+  overflow: hidden;
+}
+
+.gta-radar-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gta-radar-north {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  padding: 1px 5px;
+  background: rgba(0, 0, 0, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.08em;
+}
+
+.gta-radar-speed {
+  position: absolute;
+  bottom: 5px;
+  left: 7px;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 2px #000000;
+}
+
+/* Signature 50% / 25% / 25% bar dock directly under radar */
+.gta-three-bars {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 11px;
+  margin-top: 3px;
+  gap: 2px;
+  background: #000000;
+}
+
+.gta-bar-track {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.gta-bar-health {
+  flex: 2 1 0%;
+  background: #183d20;
+}
+
+.gta-bar-armor {
+  flex: 1 1 0%;
+  background: #1c3948;
+}
+
+.gta-bar-special {
+  flex: 1 1 0%;
+  background: #463a15;
+}
+
+.gta-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  transition: width 0.14s linear, background-color 0.2s ease;
+}
+
+.gta-bar-health-fill {
+  background: #359a47;
+}
+
+.gta-bar-health-fill.is-low {
+  background: #e03232;
+  animation: gta-low-hp-flash 0.55s ease-in-out infinite;
+}
+
+@keyframes gta-low-hp-flash {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.gta-bar-armor-fill {
+  background: #5db5e5;
+}
+
+.gta-bar-special-fill {
+  background: #f0c850;
+}
+
+.gta-bar-labels {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 4px 2px;
+  font-family: 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.78);
+  background: #050607;
+}
+
+/* ============================================================
+   Bottom-Right Weapon / Action Strip (Desktop)
+   ============================================================ */
+.gta-bottom-right {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.gta-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: rgba(0, 0, 0, 0.78);
+  border: 2px solid #000000;
+  border-right: 4px solid #f0c850;
+  color: #ffffff;
+  font-family: 'Arial Narrow', 'Roboto Condensed', 'Microsoft YaHei', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.gta-action-pill:hover {
+  background: rgba(20, 24, 28, 0.92);
+}
+
+.gta-action-pill:active {
+  transform: scale(0.96);
+}
+
+.gta-telemetry-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.76);
+}
+
+/* ============================================================
+   WASTED Slow-Mo Crimson Drop Banner
+   ============================================================ */
+.gta-wasted-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    circle at center,
+    rgba(0, 0, 0, 0.25) 0%,
+    rgba(0, 0, 0, 0.72) 78%
+  );
+  pointer-events: none;
+  animation: gta-wasted-fade 0.4s ease-out forwards;
+}
+
+@keyframes gta-wasted-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.gta-wasted-band {
+  width: 100%;
+  padding: clamp(18px, 3.5vw, 32px) 16px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.88) 18%,
+    rgba(0, 0, 0, 0.88) 82%,
+    transparent 100%
+  );
+  border-top: 2px solid rgba(224, 50, 50, 0.55);
+  border-bottom: 2px solid rgba(224, 50, 50, 0.55);
+  text-align: center;
+  animation: gta-wasted-slam 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes gta-wasted-slam {
+  0% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.gta-wasted-title {
+  margin: 0;
+  font-size: clamp(46px, 9vw, 96px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #e03232;
+  line-height: 1;
+  text-shadow:
+    -2px -2px 0 #000000,
+    2px -2px 0 #000000,
+    -2px 2px 0 #000000,
+    2px 2px 0 #000000,
+    0 0 28px rgba(224, 50, 50, 0.65);
+}
+
+.gta-wasted-sub {
+  margin: 8px 0 0;
+  font-family: 'Arial Narrow', 'Roboto Condensed', 'Microsoft YaHei', sans-serif;
+  font-size: clamp(12px, 1.8vw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #e2e8f0;
+  text-transform: uppercase;
+}
+
+/* ============================================================
+   Mobile Responsive Layout (< 768px)
+   ============================================================ */
+.gta-stage.is-mobile .gta-top-right {
+  top: max(58px, calc(env(safe-area-inset-top) + 52px));
+  right: max(12px, env(safe-area-inset-right));
+  gap: 4px;
+}
+
+.gta-stage.is-mobile.is-hud-hidden .gta-top-right {
+  top: max(14px, env(safe-area-inset-top));
+}
+
+.gta-stage.is-mobile .gta-center-core {
+  top: 33%;
+  gap: 6px;
+}
+
+.gta-stage.is-mobile .gta-reticle-wrap {
+  width: clamp(144px, 38vw, 190px);
+  height: clamp(144px, 38vw, 190px);
+}
+
+.gta-stage.is-mobile .gta-bpm-number {
+  font-size: clamp(44px, 11vw, 58px);
+}
+
+.gta-stage.is-mobile .gta-radar-dock {
+  left: max(12px, env(safe-area-inset-left));
+  bottom: 78px;
+  width: min(206px, 56vw);
+}
+
+.gta-stage.is-mobile.is-hud-hidden .gta-radar-dock {
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+.gta-stage.is-mobile .gta-bottom-right {
+  right: max(12px, env(safe-area-inset-right));
+  bottom: 78px;
+}
+
+.gta-stage.is-mobile.is-hud-hidden .gta-bottom-right {
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+.gta-stage.is-mobile .gta-telemetry-strip {
+  display: none;
+}
+
+.gta-stage.is-mobile .gta-action-pill {
+  padding: 6px 10px;
+  font-size: 11px;
+}

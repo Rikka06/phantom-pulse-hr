@@ -1,0 +1,532 @@
+/* Resident Evil Umbrella CRT Bio-Monitor — Scoped Styles (.re-*) */
+
+.re-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px 20px;
+  font-family: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas,
+    'Microsoft YaHei', monospace;
+  color: #e6f5ea;
+  isolation: isolate;
+}
+
+.re-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(16, 46, 24, 0.42) 0%, #060b07 72%),
+    linear-gradient(180deg, #090e0a 0%, #050806 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.re-backdrop.is-danger {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(110, 12, 12, 0.36) 0%, #0a0405 72%),
+    linear-gradient(180deg, #100506 0%, #070304 100%);
+}
+
+.re-backdrop.is-poison {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(92, 28, 132, 0.36) 0%, #08040c 72%),
+    linear-gradient(180deg, #0d0614 0%, #050308 100%);
+}
+
+/* Main CRT Terminal Bezel */
+.re-terminal {
+  position: relative;
+  z-index: 2;
+  width: min(1020px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(22, 28, 24, 0.94), rgba(11, 15, 12, 0.96));
+  border: 2px solid #2b382f;
+  border-radius: 12px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.re-terminal.style-umbrella-lab {
+  background: linear-gradient(180deg, rgba(24, 24, 28, 0.94), rgba(12, 12, 16, 0.96));
+  border-color: #462328;
+}
+
+.re-terminal.style-re2-remake {
+  background: linear-gradient(180deg, rgba(16, 22, 26, 0.92), rgba(8, 12, 15, 0.95));
+  border-color: #2f434f;
+}
+
+/* Top Bio-Monitor Header Strip */
+.re-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: rgba(6, 10, 8, 0.9);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.re-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.re-mini-umbrella {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.re-brand-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #f3f4f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.re-brand-sub {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #9ca3af;
+}
+
+.re-header-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.re-rec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(204, 0, 0, 0.22);
+  border: 1px solid rgba(230, 0, 18, 0.5);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #fca5a5;
+}
+
+.re-rec-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e60012;
+  animation: re-blink 1s steps(2, end) infinite;
+}
+
+@keyframes re-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Split Body: Left CRT ECG Screen + Right Telemetry & Herb Slots */
+.re-body-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.95fr);
+  gap: 14px;
+  padding: 14px;
+}
+
+/* CRT ECG Screen */
+.re-crt-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: clamp(240px, 44vh, 390px);
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: #071308;
+  border: 2px solid #1e3322;
+  box-shadow:
+    inset 0 0 36px rgba(0, 0, 0, 0.88),
+    inset 0 0 14px rgba(0, 255, 85, 0.08);
+  overflow: hidden;
+}
+
+.re-crt-scanlines {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.28) 0px,
+      rgba(0, 0, 0, 0.28) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(
+      ellipse at 25% 18%,
+      rgba(255, 255, 255, 0.06) 0%,
+      transparent 48%
+    );
+  pointer-events: none;
+  z-index: 4;
+}
+
+.re-crt-top-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.re-cond-label {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.re-cond-value {
+  font-size: clamp(26px, 3.6vw, 42px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.05;
+  text-shadow: 0 0 14px currentColor;
+}
+
+.re-cond-value.is-strobe {
+  animation: re-danger-pulse 0.65s ease-in-out infinite;
+}
+
+@keyframes re-danger-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1.1);
+  }
+  50% {
+    opacity: 0.45;
+    filter: brightness(0.8);
+  }
+}
+
+.re-bpm-corner {
+  text-align: right;
+}
+
+.re-bpm-big {
+  font-size: clamp(44px, 6vw, 72px);
+  font-weight: 900;
+  line-height: 0.92;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 16px currentColor;
+}
+
+.re-bpm-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  opacity: 0.85;
+}
+
+.re-ecg-viewport {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: clamp(130px, 24vh, 210px);
+  margin: 8px 0;
+}
+
+.re-ecg-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.re-crt-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(230, 245, 234, 0.78);
+}
+
+/* Spray / Virus Toast inside CRT */
+.re-status-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 5px 12px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.86);
+  border: 1px solid currentColor;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.85);
+  animation: re-toast-in 0.22s ease-out;
+}
+
+@keyframes re-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Right Column: Umbrella Crest + Diagnostics + Herb Inventory */
+.re-side-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.re-umbrella-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(8, 12, 9, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.re-umbrella-emblem-box {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.re-umbrella-spin {
+  width: 100%;
+  height: 100%;
+  animation: re-spin 18s linear infinite;
+}
+
+@keyframes re-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.re-subject-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.re-subject-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.re-subject-row strong {
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Classic RE Inventory Slots */
+.re-inventory-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(8, 12, 9, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.re-inventory-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.re-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.re-item-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(16, 26, 18, 0.95), rgba(8, 14, 10, 0.98));
+  border: 1.5px solid #2d4c35;
+  color: #e6f5ea;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.re-item-slot:hover {
+  border-color: #00ff55;
+  box-shadow: 0 0 12px rgba(0, 255, 85, 0.22);
+}
+
+.re-item-slot:active {
+  transform: scale(0.95);
+}
+
+.re-item-slot.is-virus {
+  border-color: #5b287c;
+}
+
+.re-item-slot.is-virus:hover,
+.re-item-slot.is-virus.is-active {
+  border-color: #9932cc;
+  box-shadow: 0 0 14px rgba(153, 50, 204, 0.42);
+}
+
+.re-item-slot.is-active {
+  border-color: #00ff55;
+  box-shadow: 0 0 14px rgba(0, 255, 85, 0.35);
+}
+
+.re-item-svg {
+  width: 34px;
+  height: 34px;
+}
+
+.re-fun-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: rgba(204, 0, 0, 0.22);
+  border: 1px solid rgba(230, 0, 18, 0.6);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.re-fun-btn:hover {
+  background: rgba(204, 0, 0, 0.36);
+}
+
+.re-fun-btn:active {
+  transform: scale(0.98);
+}
+
+/* ============================================================
+   Mobile Responsive Layout (< 768px)
+   ============================================================ */
+.re-stage.is-mobile {
+  padding: 56px 10px 76px;
+  align-items: stretch;
+}
+
+.re-stage.is-mobile.is-hud-hidden {
+  padding: 14px 10px 14px;
+}
+
+.re-stage.is-mobile .re-terminal {
+  height: 100%;
+  justify-content: space-between;
+}
+
+.re-stage.is-mobile .re-header-bar {
+  padding: 8px 12px;
+}
+
+.re-stage.is-mobile .re-brand-sub {
+  display: none;
+}
+
+.re-stage.is-mobile .re-body-grid {
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding: 10px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.re-stage.is-mobile .re-crt-panel {
+  min-height: 200px;
+  padding: 10px 12px;
+}
+
+.re-stage.is-mobile .re-ecg-viewport {
+  height: 110px;
+  margin: 4px 0;
+}
+
+.re-stage.is-mobile .re-umbrella-card {
+  padding: 8px 10px;
+}
+
+.re-stage.is-mobile .re-umbrella-emblem-box {
+  width: 46px;
+  height: 46px;
+}
+
+.re-stage.is-mobile .re-inventory-card {
+  padding: 8px 10px;
+}
+
+.re-stage.is-mobile .re-item-slot {
+  padding: 7px 4px;
+  gap: 3px;
+}
+
+.re-stage.is-mobile .re-item-svg {
+  width: 26px;
+  height: 26px;
+}

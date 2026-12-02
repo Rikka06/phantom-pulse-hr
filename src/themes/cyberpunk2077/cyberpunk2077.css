@@ -1,0 +1,679 @@
+/* Cyberpunk 2077 Kiroshi Optics & Relic HUD — Scoped Styles (.cp-*) */
+
+.cp-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Rajdhani', 'Orbitron', 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  color: #e6fbff;
+  isolation: isolate;
+}
+
+.cp-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(0, 240, 255, 0.09) 0%, transparent 48%),
+    radial-gradient(circle at 82% 18%, rgba(255, 0, 60, 0.14) 0%, transparent 42%),
+    linear-gradient(160deg, #0b0e17 0%, #140b24 58%, #07090f 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.cp-grid-overlay {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.12) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(circle at 50% 48%, #000 18%, transparent 82%);
+  pointer-events: none;
+}
+
+/* Kiroshi Visor Scanlines & Vignette */
+.cp-visor-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.22) 0px,
+    rgba(0, 0, 0, 0.22) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Relic Glitch Tear Slices */
+.cp-glitch-layers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+}
+
+.cp-glitch-slice {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 0, 60, 0.45),
+    rgba(0, 240, 255, 0.45),
+    rgba(252, 238, 10, 0.35)
+  );
+  mix-blend-mode: screen;
+  animation: cp-tear-shift 0.22s steps(2, end) infinite;
+}
+
+.cp-glitch-slice.s1 {
+  top: 22%;
+  height: 4px;
+}
+
+.cp-glitch-slice.s2 {
+  top: 56%;
+  height: 7px;
+  animation-delay: -0.09s;
+}
+
+.cp-glitch-slice.s3 {
+  top: 78%;
+  height: 3px;
+  animation-delay: -0.15s;
+}
+
+@keyframes cp-tear-shift {
+  0% {
+    transform: translateX(-18px);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateX(22px);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateX(-6px);
+    opacity: 0.75;
+  }
+}
+
+/* Sandevistan Afterimage Overlay */
+.cp-sandevistan-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  background: radial-gradient(
+    circle at 50% 46%,
+    rgba(0, 240, 255, 0.14) 0%,
+    rgba(252, 238, 10, 0.08) 45%,
+    transparent 76%
+  );
+  animation: cp-sandy-sweep 0.45s ease-out infinite alternate;
+}
+
+@keyframes cp-sandy-sweep {
+  0% {
+    filter: hue-rotate(0deg);
+    opacity: 0.7;
+  }
+  100% {
+    filter: hue-rotate(18deg);
+    opacity: 1;
+  }
+}
+
+.cp-hud-layer {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.cp-hud-layer button,
+.cp-interactive {
+  pointer-events: auto;
+}
+
+/* Chamfered Cyberpunk Panel Base */
+.cp-chamfer {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+  background: rgba(11, 16, 24, 0.86);
+  border: 1px solid rgba(0, 240, 255, 0.42);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+.cp-chamfer-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+}
+
+/* ============================================================
+   Top-Left: Trauma Team HP + Cyberdeck RAM Slots
+   ============================================================ */
+.cp-top-left {
+  position: absolute;
+  top: max(60px, calc(env(safe-area-inset-top) + 52px));
+  left: max(16px, env(safe-area-inset-left));
+  width: clamp(238px, 25vw, 310px);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cp-top-left.is-hud-hidden {
+  top: max(16px, env(safe-area-inset-top));
+}
+
+.cp-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #00f0ff;
+  text-transform: uppercase;
+}
+
+.cp-tt-badge {
+  padding: 1px 6px;
+  background: rgba(255, 0, 60, 0.22);
+  border: 1px solid #ff003c;
+  color: #ff4f78;
+}
+
+.cp-hp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cp-hp-num {
+  min-width: 44px;
+  font-family: ui-monospace, monospace;
+  font-size: 20px;
+  font-weight: 900;
+  color: #ff003c;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-hp-bars {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cp-hp-track {
+  height: 10px;
+  background: rgba(255, 0, 60, 0.16);
+  border: 1px solid rgba(255, 0, 60, 0.45);
+  overflow: hidden;
+}
+
+.cp-hp-fill {
+  height: 100%;
+  background: repeating-linear-gradient(
+    -55deg,
+    #ff003c 0px,
+    #ff003c 6px,
+    #c5003c 6px,
+    #c5003c 10px
+  );
+  transition: width 0.14s linear;
+}
+
+.cp-armor-track {
+  height: 4px;
+  background: rgba(84, 193, 230, 0.16);
+  overflow: hidden;
+}
+
+.cp-armor-fill {
+  height: 100%;
+  background: #54c1e6;
+  transition: width 0.14s linear;
+}
+
+.cp-ram-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cp-ram-meta {
+  display: flex;
+  justify-content: space-between;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #fcee0a;
+}
+
+.cp-ram-grid {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 2.5px;
+}
+
+.cp-ram-slot {
+  height: 11px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  transition: background-color 0.1s ease, box-shadow 0.1s ease, transform 0.1s ease;
+}
+
+.cp-ram-slot.is-filled {
+  background: #00f0ff;
+  border-color: #aef9ff;
+  box-shadow: 0 0 6px rgba(0, 240, 255, 0.55);
+}
+
+.cp-ram-slot.is-warn {
+  background: #fcee0a;
+  border-color: #fff68a;
+  box-shadow: 0 0 6px rgba(252, 238, 10, 0.55);
+}
+
+.cp-ram-slot.is-crit {
+  background: #ff003c;
+  border-color: #ff6e90;
+  box-shadow: 0 0 8px rgba(255, 0, 60, 0.7);
+}
+
+.cp-ram-slot.is-beat {
+  transform: scaleY(1.22);
+}
+
+/* ============================================================
+   Top-Right: Kiroshi Circular Optical Scanner
+   ============================================================ */
+.cp-top-right {
+  position: absolute;
+  top: max(62px, calc(env(safe-area-inset-top) + 54px));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+}
+
+.cp-top-right.is-hud-hidden {
+  top: max(16px, env(safe-area-inset-top));
+}
+
+.cp-kiroshi-ring {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+}
+
+.cp-scanner-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: right;
+  font-family: ui-monospace, monospace;
+}
+
+.cp-scanner-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #fcee0a;
+}
+
+.cp-scanner-loc {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #54c1e6;
+}
+
+.cp-scanner-coords {
+  font-size: 10px;
+  color: rgba(230, 251, 255, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   Centerpiece: Optical Crosshair + Biomonitor Trace + BPM
+   ============================================================ */
+.cp-center-stage {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  width: min(560px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.cp-relic-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 18px;
+  background: rgba(197, 0, 60, 0.9);
+  border: 1.5px solid #ff003c;
+  color: #ffffff;
+  font-family: ui-monospace, monospace;
+  font-size: clamp(11px, 1.5vw, 13px);
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  box-shadow: 0 0 24px rgba(255, 0, 60, 0.65);
+  animation: cp-relic-flash 0.45s steps(2, end) infinite;
+}
+
+@keyframes cp-relic-flash {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 0.72;
+    transform: translateX(2px);
+  }
+}
+
+.cp-sandy-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px;
+  background: rgba(0, 240, 255, 0.18);
+  border: 1.5px solid #fcee0a;
+  color: #fcee0a;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-shadow: 0 0 12px rgba(252, 238, 10, 0.6);
+}
+
+.cp-visor-card {
+  position: relative;
+  width: 100%;
+  padding: 16px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: rgba(0, 240, 255, 0.55);
+}
+
+.cp-visor-card.is-malfunction {
+  border-color: #ff003c;
+  box-shadow:
+    -3px 0 18px rgba(255, 0, 60, 0.35),
+    3px 0 18px rgba(0, 240, 255, 0.35);
+}
+
+/* Sandevistan ghost echoes */
+.cp-sandy-echo {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid;
+  pointer-events: none;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+  animation: cp-echo-pulse 0.7s ease-out infinite;
+}
+
+.cp-sandy-echo.e1 {
+  border-color: #00f0ff;
+  transform: translate(-6px, -4px);
+  opacity: 0.55;
+}
+
+.cp-sandy-echo.e2 {
+  border-color: #fcee0a;
+  transform: translate(6px, 4px);
+  opacity: 0.45;
+  animation-delay: -0.25s;
+}
+
+@keyframes cp-echo-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.cp-visor-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cp-bpm-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.cp-bpm-digits {
+  font-size: clamp(54px, 7.6vw, 88px);
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-bpm-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cp-bpm-unit {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #fcee0a;
+}
+
+.cp-zone-tag {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.cp-crosshair-box {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+}
+
+.cp-waveform-wrap {
+  width: 100%;
+  height: clamp(78px, 13vh, 118px);
+  background: rgba(5, 8, 14, 0.78);
+  border: 1px solid rgba(0, 240, 255, 0.24);
+  position: relative;
+  overflow: hidden;
+}
+
+.cp-bio-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cp-visor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: rgba(230, 251, 255, 0.74);
+}
+
+/* ============================================================
+   Bottom-Right Quickhack Tags & Fun Action
+   ============================================================ */
+.cp-bottom-right {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.cp-quickhacks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.cp-hack-chip {
+  padding: 3px 9px;
+  background: rgba(13, 17, 23, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.38);
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #54c1e6;
+}
+
+.cp-hack-chip.is-hot {
+  border-color: #ff003c;
+  color: #ff4f78;
+  background: rgba(255, 0, 60, 0.16);
+}
+
+.cp-fun-btn {
+  padding: 9px 16px;
+  background: #fcee0a;
+  border: 0;
+  color: #0d1117;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(252, 238, 10, 0.35);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.cp-fun-btn:hover {
+  background: #00f0ff;
+}
+
+.cp-fun-btn:active {
+  transform: scale(0.96);
+}
+
+/* ============================================================
+   Mobile Responsive Layout (< 768px)
+   ============================================================ */
+.cp-stage.is-mobile .cp-top-left {
+  top: max(54px, calc(env(safe-area-inset-top) + 48px));
+  left: max(10px, env(safe-area-inset-left));
+  width: min(210px, 56vw);
+  padding: 8px 10px;
+  gap: 6px;
+}
+
+.cp-stage.is-mobile.is-hud-hidden .cp-top-left {
+  top: max(12px, env(safe-area-inset-top));
+}
+
+.cp-stage.is-mobile .cp-top-right {
+  top: max(54px, calc(env(safe-area-inset-top) + 48px));
+  right: max(10px, env(safe-area-inset-right));
+  padding: 6px 8px;
+}
+
+.cp-stage.is-mobile.is-hud-hidden .cp-top-right {
+  top: max(12px, env(safe-area-inset-top));
+}
+
+.cp-stage.is-mobile .cp-scanner-info {
+  display: none;
+}
+
+.cp-stage.is-mobile .cp-kiroshi-ring {
+  width: 52px;
+  height: 52px;
+}
+
+.cp-stage.is-mobile .cp-center-stage {
+  top: 52%;
+  width: calc(100vw - 20px);
+}
+
+.cp-stage.is-mobile .cp-visor-card {
+  padding: 12px 14px;
+}
+
+.cp-stage.is-mobile .cp-crosshair-box {
+  width: 62px;
+  height: 62px;
+}
+
+.cp-stage.is-mobile .cp-bottom-right {
+  right: max(10px, env(safe-area-inset-right));
+  bottom: 76px;
+}
+
+.cp-stage.is-mobile.is-hud-hidden .cp-bottom-right {
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+.cp-stage.is-mobile .cp-quickhacks {
+  display: none;
+}
+
+.cp-stage.is-mobile .cp-fun-btn {
+  padding: 7px 12px;
+  font-size: 11px;
+}

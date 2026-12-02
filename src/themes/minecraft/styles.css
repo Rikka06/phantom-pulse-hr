@@ -1,0 +1,555 @@
+/* Scoped styles for Minecraft Heart Rate Theme (prefix: mc-) */
+
+.mc-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: ui-monospace, 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+  color: #ffffff;
+  image-rendering: pixelated;
+  transition: background 0.6s ease;
+  user-select: none;
+}
+
+.mc-sky-day {
+  background: linear-gradient(180deg, #4b8fe2 0%, #78b3ff 56%, #b2d8ff 100%);
+}
+
+.mc-sky-sunset {
+  background: linear-gradient(180deg, #2d224f 0%, #993955 44%, #e57c41 80%, #ffd07b 100%);
+}
+
+.mc-sky-night {
+  background: linear-gradient(180deg, #050816 0%, #0d1633 58%, #1a2448 100%);
+}
+
+.mc-sky-transparent {
+  background: transparent !important;
+}
+
+.mc-text-shadow {
+  text-shadow: 2px 2px 0 #3f3f3f;
+}
+
+.mc-text-shadow-lg {
+  text-shadow: 3px 3px 0 #1f1f1f, -1px -1px 0 #000000;
+}
+
+/* Pure CSS Blocky Sky Backdrop */
+.mc-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.mc-celestial {
+  position: absolute;
+  top: 13%;
+  right: 16%;
+  width: clamp(44px, 7vw, 76px);
+  height: clamp(44px, 7vw, 76px);
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  transition: transform 0.6s ease, background-color 0.6s ease;
+}
+
+.mc-celestial-sun {
+  background: #fff9a6;
+  box-shadow: 0 0 0 8px rgba(255, 240, 130, 0.28), 0 0 38px rgba(255, 232, 100, 0.55);
+}
+
+.mc-celestial-sunset {
+  background: #ff9f43;
+  box-shadow: 0 0 0 8px rgba(255, 110, 64, 0.25), 0 0 42px rgba(255, 120, 40, 0.65);
+  transform: translateY(32px);
+}
+
+.mc-celestial-moon {
+  background: #e2e8f0;
+  box-shadow:
+    inset 10px 8px 0 rgba(148, 163, 184, 0.65),
+    inset -8px -6px 0 rgba(100, 116, 139, 0.45),
+    0 0 28px rgba(203, 213, 225, 0.35);
+}
+
+.mc-star-layer {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(2px 2px at 14% 18%, #ffffff 99%, transparent 100%),
+    radial-gradient(2px 2px at 28% 34%, #cbd5e1 99%, transparent 100%),
+    radial-gradient(2px 2px at 44% 12%, #ffffff 99%, transparent 100%),
+    radial-gradient(2px 2px at 62% 26%, #e2e8f0 99%, transparent 100%),
+    radial-gradient(2px 2px at 78% 15%, #ffffff 99%, transparent 100%),
+    radial-gradient(2px 2px at 88% 36%, #cbd5e1 99%, transparent 100%),
+    radial-gradient(2px 2px at 22% 48%, #ffffff 99%, transparent 100%),
+    radial-gradient(2px 2px at 54% 42%, #94a3b8 99%, transparent 100%);
+  opacity: 0.85;
+}
+
+.mc-cloud-block {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: 0 6px 0 rgba(203, 213, 225, 0.55);
+  animation: mc-cloud-glide linear infinite;
+}
+
+.mc-cloud-block.mc-is-night {
+  background: rgba(148, 163, 184, 0.22);
+  box-shadow: 0 6px 0 rgba(15, 23, 42, 0.4);
+}
+
+.mc-cloud-a {
+  top: 18%;
+  left: -220px;
+  width: 140px;
+  height: 22px;
+  animation-duration: 46s;
+}
+
+.mc-cloud-b {
+  top: 30%;
+  left: -260px;
+  width: 196px;
+  height: 26px;
+  animation-duration: 64s;
+  animation-delay: -24s;
+}
+
+.mc-cloud-c {
+  top: 12%;
+  left: -180px;
+  width: 112px;
+  height: 18px;
+  animation-duration: 54s;
+  animation-delay: -40s;
+}
+
+@keyframes mc-cloud-glide {
+  0% {
+    transform: translateX(-220px);
+  }
+  100% {
+    transform: translateX(calc(100vw + 260px));
+  }
+}
+
+.mc-terrain-horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 54px;
+  background:
+    linear-gradient(180deg, #569e32 0, #569e32 10px, #427a26 10px, #427a26 14px, #6e4a2f 14px, #4b311d 100%);
+  border-top: 3px solid #2b4f18;
+  opacity: 0.92;
+}
+
+/* Foreground Safe Area Layout */
+.mc-foreground {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+}
+
+/* Top Minecraft Boss / Status Banner */
+.mc-top-status-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(440px, 94vw);
+}
+
+.mc-bossbar-label {
+  font-size: clamp(11px, 1.4vw, 14px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mc-bossbar-track {
+  width: 100%;
+  height: 10px;
+  background: rgba(16, 16, 16, 0.78);
+  border: 2px solid #000000;
+  position: relative;
+  overflow: hidden;
+}
+
+.mc-bossbar-fill {
+  height: 100%;
+  transition: width 0.2s ease, background-color 0.25s ease;
+}
+
+.mc-bossbar-ticks {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent calc(10% - 2px),
+    rgba(0, 0, 0, 0.45) calc(10% - 2px),
+    rgba(0, 0, 0, 0.45) 10%
+  );
+  pointer-events: none;
+}
+
+/* Centerpiece BPM + Effect Pill + Totem Animation */
+.mc-center-focus {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+}
+
+.mc-bpm-stone-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(14px, 2.6vh, 24px) clamp(24px, 5vw, 44px);
+  background: rgba(24, 24, 27, 0.68);
+  border: 3px solid #101010;
+  box-shadow:
+    inset 3px 3px 0 rgba(255, 255, 255, 0.22),
+    inset -3px -3px 0 rgba(0, 0, 0, 0.55),
+    0 10px 28px rgba(0, 0, 0, 0.45);
+  transition: transform 0.08s linear;
+}
+
+.mc-bpm-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #cbd5e1;
+  letter-spacing: 0.14em;
+}
+
+.mc-bpm-big {
+  font-size: clamp(46px, 8vw, 84px);
+  font-weight: 900;
+  line-height: 0.96;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-effect-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.mc-effect-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  background: rgba(16, 16, 16, 0.82);
+  border: 2px solid #555555;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Totem of Undying Popup Overlay */
+.mc-totem-pop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.mc-totem-sprite {
+  animation: mc-totem-burst 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  filter: drop-shadow(0 0 24px rgba(252, 214, 64, 0.9));
+}
+
+@keyframes mc-totem-burst {
+  0% {
+    opacity: 0;
+    transform: translateY(48px) scale(0.35) rotate(-18deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0) scale(1.35) rotate(8deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.18) rotate(-4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.9) rotate(4deg);
+  }
+}
+
+.mc-totem-spark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  animation: mc-spark-fly 1.1s ease-out forwards;
+}
+
+@keyframes mc-spark-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--mc-dx, 40px), var(--mc-dy, -60px)) scale(0.4);
+  }
+}
+
+.mc-apple-toast {
+  position: absolute;
+  top: -12px;
+  padding: 4px 12px;
+  background: rgba(32, 16, 48, 0.9);
+  border: 2px solid #fcd640;
+  color: #fcd640;
+  font-size: 12px;
+  font-weight: 900;
+  animation: mc-toast-rise 1.4s ease-out forwards;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@keyframes mc-toast-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-8px);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-16px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+}
+
+/* Classic Lower-Third Minecraft HUD Stack */
+.mc-hud-stack {
+  width: min(520px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.mc-bars-row {
+  width: min(468px, 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mc-bars-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mc-bars-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.mc-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mc-heart-cell {
+  display: inline-flex;
+  transition: transform 0.08s linear;
+}
+
+.mc-heart-jitter {
+  animation: mc-jitter 0.16s steps(2, end) infinite;
+}
+
+@keyframes mc-jitter {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(1px, -1px);
+  }
+  50% {
+    transform: translate(-1px, 1px);
+  }
+  75% {
+    transform: translate(1px, 1px);
+  }
+  100% {
+    transform: translate(-1px, -1px);
+  }
+}
+
+/* 182x5 Segmented XP Bar + Centered Level = Live BPM */
+.mc-xp-wrap {
+  position: relative;
+  width: min(468px, 100%);
+  padding-top: 14px;
+}
+
+.mc-xp-level {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(20px, 2.8vw, 26px);
+  font-weight: 900;
+  color: #80ff20;
+  text-shadow:
+    2px 0 0 #000000,
+    -2px 0 0 #000000,
+    0 2px 0 #000000,
+    0 -2px 0 #000000;
+  line-height: 1;
+  z-index: 3;
+}
+
+.mc-xp-bar {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  background: #1a2117;
+  border: 2px solid #000000;
+  overflow: hidden;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+.mc-xp-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #a6ff4d 0%, #80ff20 55%, #4ec814 100%);
+  transition: width 0.18s linear;
+}
+
+.mc-xp-segments {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent calc(5.555% - 2px),
+    rgba(0, 0, 0, 0.55) calc(5.555% - 2px),
+    rgba(0, 0, 0, 0.55) 5.555%
+  );
+  pointer-events: none;
+}
+
+/* 9-Slot Beveled Hotbar */
+.mc-hotbar {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  width: min(468px, 100%);
+  background: #373737;
+  border: 3px solid #101010;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  padding: 2px;
+  gap: 2px;
+}
+
+.mc-hotbar-slot {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: #8b8b8b;
+  border-top: 2px solid #555555;
+  border-left: 2px solid #555555;
+  border-right: 2px solid #d4d4d4;
+  border-bottom: 2px solid #d4d4d4;
+  cursor: pointer;
+}
+
+.mc-hotbar-slot:hover {
+  background: #9d9d9d;
+}
+
+.mc-hotbar-slot.is-selected::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 3px solid #ffffff;
+  box-shadow:
+    inset 0 0 0 2px #555555,
+    0 0 0 2px #101010;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.mc-slot-count {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #1f1f1f;
+  line-height: 1;
+}
+
+.mc-slot-enchant {
+  box-shadow: inset 0 0 12px rgba(192, 132, 252, 0.55);
+}
+
+.mc-quick-hint {
+  font-size: 11px;
+  color: #e2e8f0;
+  background: rgba(16, 16, 16, 0.62);
+  padding: 2px 10px;
+  border: 1px solid #555555;
+}
+
+@media (max-width: 767px) {
+  .mc-bars-row {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mc-bars-left,
+  .mc-bars-right {
+    align-items: center;
+  }
+
+  .mc-terrain-horizon {
+    height: 36px;
+  }
+}

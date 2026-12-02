@@ -1,0 +1,364 @@
+.jojo-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: Impact, 'Arial Black', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Microsoft YaHei', sans-serif;
+  transition: background-color 0.45s ease;
+}
+
+.jojo-stage.is-chroma {
+  background-color: transparent !important;
+}
+
+.jojo-stage-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: filter 0.25s ease;
+}
+
+.jojo-stage-inner.is-sepia {
+  filter: sepia(0.85) contrast(1.08) brightness(0.86);
+}
+
+.jojo-stage-inner.is-inverted-hud {
+  filter: invert(1) hue-rotate(180deg) contrast(1.18);
+}
+
+/* Pure CSS Comic Halftone & Diagonal Pop Background */
+.jojo-halftone-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.24;
+  background-image: radial-gradient(circle, currentColor 1.4px, transparent 1.6px);
+  background-size: 16px 16px;
+}
+
+.jojo-diagonal-slash {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  z-index: 0;
+  transform: rotate(-14deg);
+  opacity: 0.22;
+}
+
+/* Sepia Vignette Overlay for To Be Continued */
+.jojo-sepia-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  background: radial-gradient(circle at center, rgba(74, 59, 50, 0.18), rgba(74, 59, 50, 0.72) 90%);
+}
+
+/* ZA WARUDO Radial Negative Invert Shockwave */
+.jojo-zawarudo-wave {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 160vmax;
+  height: 160vmax;
+  margin-left: -80vmax;
+  margin-top: -80vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9;
+  border: 6px solid #fde047;
+  box-shadow: 0 0 40px #eb008b, inset 0 0 60px rgba(48, 222, 176, 0.55);
+  backdrop-filter: invert(1) hue-rotate(180deg) contrast(1.25);
+  -webkit-backdrop-filter: invert(1) hue-rotate(180deg) contrast(1.25);
+  animation: jojo-timestop-expand 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.jojo-stage.is-chroma .jojo-zawarudo-wave {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: radial-gradient(circle, rgba(235, 0, 139, 0.12), rgba(45, 40, 84, 0.18));
+}
+
+@keyframes jojo-timestop-expand {
+  0% {
+    transform: scale(0.05);
+    opacity: 1;
+  }
+  75% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.06);
+    opacity: 0.96;
+  }
+}
+
+/* Main Araki Spread Container */
+.jojo-spread {
+  position: relative;
+  z-index: 5;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 58px 22px 18px;
+  max-width: 1260px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.jojo-stage.is-hud-hidden .jojo-spread {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+
+.jojo-stage.is-mobile .jojo-spread {
+  padding: 58px 12px 84px;
+}
+
+.jojo-stage.is-mobile.is-hud-hidden .jojo-spread {
+  padding: 14px 12px 16px;
+}
+
+/* Top Stand Header */
+.jojo-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jojo-comic-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border: 3px solid #000000;
+  box-shadow: 4px 4px 0 #000000;
+  transform: skewX(-8deg);
+  font-size: clamp(11px, 1.5vw, 14px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.jojo-comic-plate > * {
+  transform: skewX(8deg);
+}
+
+/* Asymmetrical Center Araki Spread */
+.jojo-center-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(260px, 1.05fr) minmax(240px, 0.95fr);
+  gap: clamp(12px, 2.5vw, 28px);
+  align-items: center;
+}
+
+.jojo-stage.is-mobile .jojo-center-grid {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+}
+
+/* Left: Stand Parameter Hexagon Disc */
+.jojo-radar-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+}
+
+.jojo-radar-svg {
+  width: min(390px, 100%);
+  max-height: 390px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(5px 5px 0 #000000);
+}
+
+.jojo-stage.is-mobile .jojo-radar-svg {
+  width: min(260px, 78vw);
+  max-height: 250px;
+}
+
+/* Right: Giant Pop-Art BPM & Stand Info */
+.jojo-bpm-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+}
+
+.jojo-stage.is-mobile .jojo-bpm-panel {
+  align-items: center;
+  gap: 6px;
+}
+
+.jojo-bpm-box {
+  position: relative;
+  padding: clamp(12px, 2vw, 20px) clamp(18px, 3vw, 30px);
+  border: 4px solid #000000;
+  box-shadow: 7px 7px 0 #000000;
+  transform: skewX(-6deg);
+  min-width: min(290px, 84vw);
+}
+
+.jojo-stage.is-mobile .jojo-bpm-box {
+  padding: 8px 18px;
+  box-shadow: 5px 5px 0 #000000;
+  min-width: min(250px, 86vw);
+  text-align: center;
+}
+
+.jojo-bpm-kicker {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  font-weight: 900;
+}
+
+.jojo-bpm-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.jojo-stage.is-mobile .jojo-bpm-main {
+  justify-content: center;
+}
+
+.jojo-bpm-num {
+  font-size: clamp(46px, 7.8vw, 94px);
+  font-weight: 900;
+  line-height: 0.94;
+  font-variant-numeric: tabular-nums;
+  color: #fdfbf7;
+  -webkit-text-stroke: 2.5px #000000;
+  text-shadow: 4px 4px 0 #000000;
+}
+
+.jojo-bpm-unit {
+  font-size: clamp(14px, 2vw, 20px);
+  font-weight: 900;
+  color: #fdfbf7;
+  -webkit-text-stroke: 1px #000000;
+}
+
+.jojo-stand-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jojo-stat-pill {
+  padding: 4px 10px;
+  border: 2.5px solid #000000;
+  box-shadow: 3px 3px 0 #000000;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+/* Floating Katakana Menacing Glyphs */
+.jojo-menacing-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+}
+
+.jojo-menacing-glyph {
+  position: absolute;
+  font-weight: 900;
+  line-height: 1;
+  user-select: none;
+  text-shadow: 3px 3px 0 #000000, -1.5px -1.5px 0 #000000, 1.5px -1.5px 0 #000000, -1.5px 1.5px 0 #000000;
+  transition: transform 0.08s linear;
+}
+
+/* Bottom Row: Split-Tone TO BE CONTINUED Arrow + Action Button */
+.jojo-bottom-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.jojo-tbc-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: block;
+  filter: drop-shadow(4px 4px 0 #000000);
+  transition: transform 0.14s ease;
+}
+
+.jojo-tbc-btn:hover {
+  transform: translateX(-3px) scale(1.03);
+}
+
+.jojo-tbc-svg {
+  width: clamp(185px, 26vw, 290px);
+  height: auto;
+  display: block;
+}
+
+.jojo-tbc-btn.is-highlighted {
+  transform: scale(1.1);
+  filter: drop-shadow(6px 6px 0 #000000) drop-shadow(0 0 18px #fdfbf7);
+}
+
+.jojo-action-btn {
+  padding: 7px 14px;
+  border: 3px solid #000000;
+  box-shadow: 4px 4px 0 #000000;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transform: skewX(-8deg);
+  transition: transform 0.1s ease;
+  white-space: nowrap;
+}
+
+.jojo-action-btn:active {
+  transform: skewX(-8deg) translate(2px, 2px);
+  box-shadow: 2px 2px 0 #000000;
+}
+
+/* Time-Stop Stamp */
+.jojo-timestop-banner {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%) skewX(-10deg);
+  z-index: 12;
+  padding: 8px 22px;
+  border: 4px solid #000000;
+  background: #fde047;
+  color: #000000;
+  box-shadow: 6px 6px 0 #eb008b;
+  font-size: clamp(18px, 3.6vw, 34px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  pointer-events: none;
+}
