@@ -9,6 +9,7 @@ import {
   Sliders,
   Sparkles,
 } from 'lucide-react';
+import type { BluetoothConnectOptions } from '../core/bluetooth';
 import type { BroadcastMode } from '../core/broadcastSync';
 import type {
   BluetoothDebugInfo,
@@ -49,7 +50,7 @@ interface ControlsDrawerProps {
   themeOptions: ThemeOptionsMap;
   onSetOpen: (open: boolean) => void;
   onSelectTab: (tab: DrawerTabId) => void;
-  onConnectBle: () => void;
+  onConnectBle: (options?: BluetoothConnectOptions) => void;
   onDisconnectBle: () => void;
   onSetBroadcastMode: (mode: BroadcastMode) => void;
   onSetBpm: (bpm: number) => void;

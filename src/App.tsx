@@ -5,6 +5,7 @@ import { ThemeErrorBoundary } from './components/ThemeErrorBoundary';
 import { TopQuickBar } from './components/TopQuickBar';
 import { AudioPulseSynthesizer } from './core/audioPulse';
 import {
+  type BluetoothConnectOptions,
   HeartRateBluetoothClient,
   isWebBluetoothSupported,
 } from './core/bluetooth';
@@ -224,8 +225,10 @@ export function App() {
   const [bleDebug, setBleDebug] = useState<BluetoothDebugInfo>(() => ({
     supported: isWebBluetoothSupported(),
     secureContext: typeof window !== 'undefined' ? window.isSecureContext : false,
+    adapterAvailable: null,
     state: 'idle',
     errorMessage: null,
+    lastErrorDetail: null,
     deviceId: null,
     deviceName: null,
     batteryLevel: null,
@@ -292,6 +295,7 @@ export function App() {
     });
     bleClientRef.current = client;
     setBleDebug(client.getDebugInfo());
+    void client.refreshAvailability();
 
     return () => {
       void client.disconnect(false);
@@ -650,24 +654,27 @@ export function App() {
     themes,
   ]);
 
-  const handleConnectBle = useCallback(async () => {
-    if (!bleClientRef.current) return;
-    if (broadcastMode === 'receive') {
-      setBroadcastMode('off');
-    }
-    bleStateRef.current = 'connecting';
-    setIsConnectingBle(true);
-    try {
-      await bleClientRef.current.connect();
-      const info = bleClientRef.current.getDebugInfo();
-      engine.setBluetoothConnected(true, info.deviceName ?? 'BLE Heart Rate');
-      setActivePreset(null);
-    } catch {
-      engine.setBluetoothConnected(false, null);
-    } finally {
-      setIsConnectingBle(false);
-    }
-  }, [broadcastMode, engine]);
+  const handleConnectBle = useCallback(
+    async (options?: BluetoothConnectOptions) => {
+      if (!bleClientRef.current) return;
+      if (broadcastMode === 'receive') {
+        setBroadcastMode('off');
+      }
+      bleStateRef.current = 'connecting';
+      setIsConnectingBle(true);
+      try {
+        await bleClientRef.current.connect(options);
+        const info = bleClientRef.current.getDebugInfo();
+        engine.setBluetoothConnected(true, info.deviceName ?? 'BLE Heart Rate');
+        setActivePreset(null);
+      } catch {
+        engine.setBluetoothConnected(false, null);
+      } finally {
+        setIsConnectingBle(false);
+      }
+    },
+    [broadcastMode, engine]
+  );
 
   const handleDisconnectBle = useCallback(async () => {
     await bleClientRef.current?.disconnect(true);
@@ -862,7 +869,7 @@ export function App() {
         themeOptions={activeOptions}
         onSetOpen={setDrawerOpen}
         onSelectTab={setActiveTab}
-        onConnectBle={() => void handleConnectBle()}
+        onConnectBle={(options) => void handleConnectBle(options)}
         onDisconnectBle={() => void handleDisconnectBle()}
         onSetBroadcastMode={(mode) => void handleSetBroadcastMode(mode)}
         onSetBpm={handleSetBpm}

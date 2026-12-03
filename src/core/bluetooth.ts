@@ -37,11 +37,27 @@ interface WebBluetoothDevice extends EventTarget {
   gatt?: WebBluetoothRemoteGATTServer;
 }
 
+type WebBluetoothRequestDeviceOptions =
+  | {
+      filters: Array<{ services: Array<number | string> }>;
+      optionalServices?: Array<number | string>;
+    }
+  | {
+      acceptAllDevices: true;
+      optionalServices?: Array<number | string>;
+    };
+
 interface WebBluetoothAPI {
-  requestDevice(options: {
-    filters: Array<{ services: Array<number | string> }>;
-    optionalServices?: Array<number | string>;
-  }): Promise<WebBluetoothDevice>;
+  requestDevice(options: WebBluetoothRequestDeviceOptions): Promise<WebBluetoothDevice>;
+  getAvailability?(): Promise<boolean>;
+}
+
+export interface BluetoothConnectOptions {
+  /**
+   * When true, uses `acceptAllDevices: true` so watches/bands that do not
+   * advertise 0x180D in their BLE advertising packet still appear in the chooser.
+   */
+  acceptAllDevices?: boolean;
 }
 
 function getBluetoothApi(): WebBluetoothAPI | null {
@@ -54,6 +70,54 @@ function getBluetoothApi(): WebBluetoothAPI | null {
 
 export function isWebBluetoothSupported(): boolean {
   return getBluetoothApi() !== null;
+}
+
+export async function checkBluetoothAvailability(): Promise<boolean | null> {
+  const api = getBluetoothApi();
+  if (!api || typeof api.getAvailability !== 'function') {
+    return null;
+  }
+  try {
+    return await api.getAvailability();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Detects Android WebViews and Chromium-shell browsers that expose a stub
+ * `navigator.bluetooth` object without implementing the Bluetooth chooser UI,
+ * which causes `requestDevice()` to immediately reject with `NotFoundError`.
+ */
+export function detectLimitedBluetoothBrowser(): string | null {
+  if (typeof navigator === 'undefined') {
+    return null;
+  }
+  const ua = navigator.userAgent || '';
+
+  const patterns: Array<{ regex: RegExp; name: string }> = [
+    { regex: /MicroMessenger/i, name: '微信内置浏览器' },
+    { regex: /\bQQ\/|MQQBrowser/i, name: 'QQ / QQ 浏览器' },
+    { regex: /baiduboxapp|Baidu/i, name: '百度 App / 百度浏览器' },
+    { regex: /Quark/i, name: '夸克浏览器' },
+    { regex: /UCBrowser/i, name: 'UC 浏览器' },
+    { regex: /MiuiBrowser/i, name: '小米浏览器' },
+    { regex: /HuaweiBrowser|HBPC/i, name: '华为浏览器' },
+    { regex: /HeyTapBrowser|OPPO/i, name: 'OPPO / 欢太浏览器' },
+    { regex: /VivoBrowser/i, name: 'vivo 浏览器' },
+    { regex: /SogouMobileBrowser/i, name: '搜狗浏览器' },
+    { regex: /360browser/i, name: '360 浏览器' },
+    { regex: /AlipayClient|DingTalk|Weibo/i, name: 'App 内置网页' },
+    { regex: /; wv\)/i, name: 'Android WebView 内置网页' },
+  ];
+
+  for (const { regex, name } of patterns) {
+    if (regex.test(ua)) {
+      return `检测到当前正在使用 ${name}。该浏览器通常未实现 Web Bluetooth 设备选择弹窗（点击连接后会直接提示取消配对）。请复制下方网址，改用 Android 版 Google Chrome 或 Microsoft Edge 打开。`;
+    }
+  }
+
+  return null;
 }
 
 export function getBluetoothSupportMessage(): string | null {
@@ -146,22 +210,46 @@ export function parseHeartRateMeasurement(value: DataView): ParsedHeartRatePacke
   };
 }
 
-function translateBluetoothError(err: unknown): string {
+function formatRawBluetoothError(err: unknown, elapsedMs?: number): string {
+  const suffix = typeof elapsedMs === 'number' ? ` (${elapsedMs}ms)` : '';
+  if (err instanceof Error) {
+    return `${err.name}: ${err.message}${suffix}`;
+  }
+  return `${String(err)}${suffix}`;
+}
+
+function translateBluetoothError(err: unknown, requestElapsedMs?: number): string {
   if (!(err instanceof Error)) {
     return '蓝牙连接失败，请重试。';
   }
+  const lowerMsg = (err.message || '').toLowerCase();
+
   switch (err.name) {
-    case 'NotFoundError':
-      return '未选择蓝牙心率设备（已取消配对）。';
+    case 'NotFoundError': {
+      if (lowerMsg.includes('globally disabled') || lowerMsg.includes('disabled')) {
+        return '当前浏览器已禁用 Web Bluetooth，无法弹出设备选择窗。请改用 Google Chrome 或 Microsoft Edge 打开本页面。';
+      }
+      if (lowerMsg.includes('adapter') || lowerMsg.includes('no bluetooth')) {
+        return '未检测到可用的蓝牙适配器。请先开启系统蓝牙，并在系统设置中授予浏览器“附近设备 / 蓝牙”与“位置信息”权限。';
+      }
+      if (typeof requestElapsedMs === 'number' && requestElapsedMs < 350) {
+        return '浏览器未弹出设备选择窗口即自动取消了配对。这通常是因为当前浏览器/内置网页未实现 Web Bluetooth 选设备弹窗，或浏览器缺少系统蓝牙/附近设备权限。请改用 Google Chrome 或 Microsoft Edge 打开本页面，并确认已开启蓝牙与位置权限。';
+      }
+      return '未选择蓝牙心率设备（已取消配对）。若列表中看不到心率带/手表，请确认设备已开启“心率广播”，或尝试下方“兼容模式：扫描全部附近蓝牙设备”。';
+    }
     case 'SecurityError':
-    case 'NotAllowedError':
-      return '蓝牙权限被拒绝，请在浏览器中允许蓝牙设备访问后重试。';
+    case 'NotAllowedError': {
+      if (lowerMsg.includes('user gesture')) {
+        return '浏览器要求由用户直接点击触发蓝牙连接，请重新点击连接按钮重试。';
+      }
+      return '蓝牙权限被拒绝。请在系统设置与浏览器权限中允许“附近设备 / 蓝牙”和“位置信息”后重试。';
+    }
     case 'NetworkError':
       return '蓝牙连接意外中断或设备超出范围，请确保心率带/手表佩戴妥当并靠近电脑或手机。';
     case 'NotSupportedError':
-      return '所选设备未广播标准心率服务 (0x180D) 或当前系统不支持该 GATT 特征。';
+      return '所选设备未广播标准心率服务 (0x180D) 或当前系统不支持该 GATT 特征。若使用运动手表/手环，请先在设备中开启“心率广播”功能。';
     case 'InvalidStateError':
-      return '蓝牙适配器未就绪或设备连接状态异常，请重试。';
+      return '蓝牙适配器未就绪或设备连接状态异常，请重新开关系统蓝牙后重试。';
     default:
       return `蓝牙连接错误：${err.message}`;
   }
@@ -189,8 +277,10 @@ export class HeartRateBluetoothClient {
     this.debugInfo = {
       supported: isWebBluetoothSupported(),
       secureContext: typeof window !== 'undefined' ? window.isSecureContext : false,
+      adapterAvailable: null,
       state: 'idle',
       errorMessage: null,
+      lastErrorDetail: null,
       deviceId: null,
       deviceName: null,
       batteryLevel: null,
@@ -207,6 +297,12 @@ export class HeartRateBluetoothClient {
 
   public getDebugInfo(): BluetoothDebugInfo {
     return { ...this.debugInfo };
+  }
+
+  public async refreshAvailability(): Promise<boolean | null> {
+    const available = await checkBluetoothAvailability();
+    this.emitDebug({ adapterAvailable: available });
+    return available;
   }
 
   private emitDebug(patch: Partial<BluetoothDebugInfo>): void {
@@ -237,6 +333,7 @@ export class HeartRateBluetoothClient {
         packetCount: this.debugInfo.packetCount + 1,
         lastUpdatedAt: Date.now(),
         errorMessage: null,
+        lastErrorDetail: null,
       });
       this.callbacks.onMeasurement?.(packet);
     } catch (err) {
@@ -287,7 +384,24 @@ export class HeartRateBluetoothClient {
     }
   }
 
-  public async connect(): Promise<void> {
+  /**
+   * Synchronously tears down any existing GATT connection so `requestDevice()`
+   * can be invoked immediately inside the user's click gesture without an `await`.
+   */
+  private resetExistingConnectionSync(): void {
+    const device = this.device;
+    this.cleanupListeners();
+    this.device = null;
+    try {
+      if (device?.gatt?.connected) {
+        device.gatt.disconnect();
+      }
+    } catch {
+      // Best-effort synchronous disconnect.
+    }
+  }
+
+  public async connect(options: BluetoothConnectOptions = {}): Promise<void> {
     const supportMsg = getBluetoothSupportMessage();
     const api = getBluetoothApi();
     if (supportMsg || !api) {
@@ -296,25 +410,39 @@ export class HeartRateBluetoothClient {
         supported: false,
         state: 'error',
         errorMessage: msg,
+        lastErrorDetail: null,
       });
       throw new Error(msg);
     }
 
-    await this.disconnect(false);
+    // Must remain synchronous before `requestDevice()` to preserve transient user activation.
+    this.resetExistingConnectionSync();
 
     this.emitDebug({
       state: 'connecting',
       errorMessage: null,
+      lastErrorDetail: null,
       packetCount: 0,
       lastPacketHex: null,
       lastRrIntervalsMs: [],
     });
 
+    const requestOptions: WebBluetoothRequestDeviceOptions = options.acceptAllDevices
+      ? {
+          acceptAllDevices: true,
+          optionalServices: [HEART_RATE_SERVICE_UUID, BATTERY_SERVICE_UUID],
+        }
+      : {
+          filters: [{ services: [HEART_RATE_SERVICE_UUID] }],
+          optionalServices: [HEART_RATE_SERVICE_UUID, BATTERY_SERVICE_UUID],
+        };
+
+    const requestStartedAt = Date.now();
+    let requestElapsedMs: number | undefined;
+
     try {
-      const device = await api.requestDevice({
-        filters: [{ services: [HEART_RATE_SERVICE_UUID] }],
-        optionalServices: [BATTERY_SERVICE_UUID],
-      });
+      const device = await api.requestDevice(requestOptions);
+      requestElapsedMs = Date.now() - requestStartedAt;
 
       this.device = device;
       device.addEventListener('gattserverdisconnected', this.handleGattDisconnected);
@@ -334,10 +462,12 @@ export class HeartRateBluetoothClient {
       const deviceName = device.name?.trim() || 'BLE Heart Rate Monitor';
       this.emitDebug({
         state: 'connected',
+        adapterAvailable: true,
         deviceId: device.id,
         deviceName,
         batteryLevel: null,
         errorMessage: null,
+        lastErrorDetail: null,
       });
 
       // Battery service (0x180F) is optional on many heart rate straps/watches.
@@ -362,11 +492,15 @@ export class HeartRateBluetoothClient {
         // Ignore absent battery service gracefully.
       }
     } catch (err) {
+      const elapsed =
+        requestElapsedMs === undefined ? Date.now() - requestStartedAt : undefined;
       await this.disconnect(false);
-      const message = translateBluetoothError(err);
+      const message = translateBluetoothError(err, elapsed);
+      const rawDetail = formatRawBluetoothError(err, elapsed);
       this.emitDebug({
         state: 'error',
         errorMessage: message,
+        lastErrorDetail: rawDetail,
       });
       throw new Error(message);
     }
@@ -403,6 +537,7 @@ export class HeartRateBluetoothClient {
         sensorContactSupported: null,
         sensorContactDetected: null,
         errorMessage: null,
+        lastErrorDetail: null,
       });
       this.callbacks.onDisconnected?.();
     }

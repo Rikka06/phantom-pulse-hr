@@ -11,8 +11,13 @@ import {
   Copy,
   Cpu,
   Radio,
+  Search,
 } from 'lucide-react';
-import { getBluetoothSupportMessage } from '../../core/bluetooth';
+import {
+  type BluetoothConnectOptions,
+  detectLimitedBluetoothBrowser,
+  getBluetoothSupportMessage,
+} from '../../core/bluetooth';
 import {
   type BroadcastMode,
   buildBroadcastStudioUrl,
@@ -29,7 +34,7 @@ interface ConnectionTabProps {
   broadcastPacketCount: number;
   broadcastLastSenderName: string | null;
   broadcastLastUpdatedAt: number | null;
-  onConnect: () => void;
+  onConnect: (options?: BluetoothConnectOptions) => void;
   onDisconnect: () => void;
   onSetBroadcastMode: (mode: BroadcastMode) => void;
 }
@@ -48,8 +53,9 @@ export const ConnectionTab = memo(function ConnectionTab({
   onSetBroadcastMode,
 }: ConnectionTabProps) {
   const supportWarning = getBluetoothSupportMessage();
+  const limitedBrowserWarning = !supportWarning ? detectLimitedBluetoothBrowser() : null;
   const isConnected = debugInfo.state === 'connected';
-  const [copiedTarget, setCopiedTarget] = useState<'obs' | 'receive' | null>(null);
+  const [copiedTarget, setCopiedTarget] = useState<'obs' | 'receive' | 'page' | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -61,6 +67,8 @@ export const ConnectionTab = memo(function ConnectionTab({
   }, []);
 
   const targetThemeId = activeThemeId || 'persona5';
+  const currentPageUrl =
+    typeof window !== 'undefined' ? window.location.href : '';
   const obsCleanUrl = buildBroadcastStudioUrl({
     themeId: targetThemeId,
     clean: true,
@@ -71,7 +79,8 @@ export const ConnectionTab = memo(function ConnectionTab({
     broadcastReceive: true,
   });
 
-  const handleCopyUrl = async (target: 'obs' | 'receive', url: string) => {
+  const handleCopyUrl = async (target: 'obs' | 'receive' | 'page', url: string) => {
+    if (!url) return;
     const ok = await copyTextToClipboard(url);
     if (!ok) return;
     setCopiedTarget(target);
@@ -112,6 +121,13 @@ export const ConnectionTab = memo(function ConnectionTab({
           ? '已接触皮肤'
           : '未检测到佩戴';
 
+  const adapterStatusText =
+    debugInfo.adapterAvailable === true
+      ? '可用'
+      : debugInfo.adapterAvailable === false
+        ? '不可用 / 未授权'
+        : '未知';
+
   return (
     <div className="drawer-section-stack">
       {supportWarning && (
@@ -121,10 +137,58 @@ export const ConnectionTab = memo(function ConnectionTab({
         </div>
       )}
 
+      {limitedBrowserWarning && (
+        <div className="drawer-alert drawer-alert-warn" role="status">
+          <AlertCircle size={16} />
+          <div className="drawer-alert-body">
+            <p>{limitedBrowserWarning}</p>
+            {currentPageUrl && (
+              <button
+                type="button"
+                className="shell-btn drawer-alert-btn"
+                onClick={() => void handleCopyUrl('page', currentPageUrl)}
+              >
+                {copiedTarget === 'page' ? <Check size={13} /> : <Copy size={13} />}
+                <span>
+                  {copiedTarget === 'page'
+                    ? '已复制网址，请粘贴到 Chrome / Edge 打开'
+                    : '复制网址到 Chrome / Edge 打开'}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!supportWarning && debugInfo.adapterAvailable === false && (
+        <div className="drawer-alert drawer-alert-warn" role="status">
+          <AlertCircle size={16} />
+          <p>
+            浏览器报告当前蓝牙适配器不可用。请确认已开启系统蓝牙，并在系统设置中授予浏览器“附近设备 / 蓝牙”及“位置信息”权限。
+          </p>
+        </div>
+      )}
+
       {debugInfo.errorMessage && (
         <div className="drawer-alert drawer-alert-error" role="alert">
           <AlertCircle size={16} />
-          <p>{debugInfo.errorMessage}</p>
+          <div className="drawer-alert-body">
+            <p>{debugInfo.errorMessage}</p>
+            {currentPageUrl && !limitedBrowserWarning && (
+              <button
+                type="button"
+                className="shell-btn drawer-alert-btn"
+                onClick={() => void handleCopyUrl('page', currentPageUrl)}
+              >
+                {copiedTarget === 'page' ? <Check size={13} /> : <Copy size={13} />}
+                <span>
+                  {copiedTarget === 'page'
+                    ? '已复制网址!'
+                    : '复制当前网址（换 Chrome / Edge 打开）'}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -156,17 +220,29 @@ export const ConnectionTab = memo(function ConnectionTab({
           小米手环心率广播模式等）。
         </p>
 
-        <div className="drawer-action-row">
+        <div className="drawer-action-stack">
           {!isConnected ? (
-            <button
-              type="button"
-              className="shell-btn shell-btn-primary shell-btn-full"
-              disabled={!debugInfo.supported || !debugInfo.secureContext || isConnecting}
-              onClick={onConnect}
-            >
-              <Bluetooth size={16} />
-              <span>{isConnecting ? '正在配对蓝牙设备...' : '连接蓝牙心率设备'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                className="shell-btn shell-btn-primary shell-btn-full"
+                disabled={!debugInfo.supported || !debugInfo.secureContext || isConnecting}
+                onClick={() => onConnect()}
+              >
+                <Bluetooth size={16} />
+                <span>{isConnecting ? '正在配对蓝牙设备...' : '连接蓝牙心率设备'}</span>
+              </button>
+              <button
+                type="button"
+                className="shell-btn shell-btn-full drawer-compat-btn"
+                disabled={!debugInfo.supported || !debugInfo.secureContext || isConnecting}
+                onClick={() => onConnect({ acceptAllDevices: true })}
+                title="若手表/手环未在广播包中声明 0x180D 服务，可用此模式扫描全部附近蓝牙设备"
+              >
+                <Search size={14} />
+                <span>兼容模式：扫描全部附近蓝牙设备</span>
+              </button>
+            </>
           ) : (
             <button
               type="button"
@@ -351,6 +427,16 @@ export const ConnectionTab = memo(function ConnectionTab({
         </div>
 
         <div className="ble-debug-rows">
+          <div className="ble-debug-row">
+            <span>蓝牙适配器</span>
+            <code>{adapterStatusText}</code>
+          </div>
+          {debugInfo.lastErrorDetail && (
+            <div className="ble-debug-row">
+              <span>原始错误</span>
+              <code>{debugInfo.lastErrorDetail}</code>
+            </div>
+          )}
           <div className="ble-debug-row">
             <span>原始 HEX 帧</span>
             <code>{debugInfo.lastPacketHex ?? '等待数据帧...'}</code>

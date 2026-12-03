@@ -205,8 +205,10 @@ export interface HeartRateThemePlugin {
 export interface BluetoothDebugInfo {
   supported: boolean;
   secureContext: boolean;
+  adapterAvailable: boolean | null;
   state: 'idle' | 'connecting' | 'connected' | 'disconnected' | 'error';
   errorMessage: string | null;
+  lastErrorDetail: string | null;
   deviceId: string | null;
   deviceName: string | null;
   batteryLevel: number | null;

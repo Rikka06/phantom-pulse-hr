@@ -592,6 +592,33 @@ input {
   margin-top: 2px;
 }
 
+.drawer-alert-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.drawer-alert-btn {
+  align-self: flex-start;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.drawer-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drawer-compat-btn {
+  height: 32px;
+  font-size: 12px;
+  color: var(--shell-text-muted);
+}
+
 .drawer-alert-warn {
   background: rgba(245, 158, 11, 0.14);
   border: 1px solid rgba(245, 158, 11, 0.35);
