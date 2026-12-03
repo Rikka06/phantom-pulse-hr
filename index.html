@@ -1,21 +1,1238 @@
-<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#0d0d0d" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0d0d'/%3E%3Cpath d='M8 34h12l6-16 8 30 7-20 5 6h10' fill='none' stroke='%23d92323' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
-    />
-    <title>PHANTOM PULSE · 女神异闻录5 心率广播监视台</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>心率广播相机 · HR Broadcast Cam</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Inter 字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 基础重置与暗色专业相机质感 */
+        body {
+            background-color: #09090b;
+            color: #f4f4f5;
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 自定义滑块样式 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.15);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #f43f5e;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+            transition: transform 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.15);
+        }
+
+        /* 闪光灯动画 */
+        @keyframes flashAnim {
+            0% { opacity: 0.9; }
+            100% { opacity: 0; }
+        }
+        .flash-active {
+            animation: flashAnim 0.35s ease-out forwards;
+        }
+
+        /* 录像红点呼吸动画 */
+        @keyframes pulseRed {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.85); }
+        }
+        .rec-dot {
+            animation: pulseRed 1.2s infinite ease-in-out;
+        }
+
+        /* 隐藏滚动条但保留滚动功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col relative bg-zinc-950">
+
+    <!-- 拍照闪光灯遮罩 -->
+    <div id="flashOverlay" class="pointer-events-none fixed inset-0 bg-white opacity-0 z-50"></div>
+
+    <!-- 全局 Toast 提示容器 -->
+    <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-sm"></div>
+
+    <!-- 顶部状态栏 -->
+    <header class="fixed top-0 left-0 right-0 z-30 bg-gradient-to-b from-black/80 via-black/40 to-transparent px-4 py-3 flex items-center justify-between">
+        <!-- 左侧：蓝牙心率连接状态 -->
+        <button id="btnBluetooth" class="flex items-center gap-2 px-3 py-2 rounded-full bg-zinc-900/80 hover:bg-zinc-800/90 border border-white/15 backdrop-blur-md transition active:scale-95 text-xs sm:text-sm font-medium">
+            <span id="bleDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]"></span>
+            <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/>
+            </svg>
+            <span id="bleText" class="truncate max-w-[130px] sm:max-w-[200px]">模拟心率 · 点击连蓝牙</span>
+        </button>
+
+        <!-- 录像计时器（录像时显示） -->
+        <div id="recIndicator" class="hidden items-center gap-2 px-3 py-1.5 rounded-full bg-red-600/90 text-white text-xs font-bold tracking-wider shadow-lg backdrop-blur-md">
+            <span class="w-2.5 h-2.5 rounded-full bg-white rec-dot"></span>
+            <span id="recTimer">00:00</span>
+        </div>
+
+        <!-- 右侧：相机控制按钮组 -->
+        <div class="flex items-center gap-2">
+            <!-- 切换前后摄像头 -->
+            <button id="btnSwitchCam" title="切换摄像头" class="p-2.5 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-white/15 backdrop-blur-md transition active:scale-95">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+            <!-- 镜像翻转 -->
+            <button id="btnMirror" title="画面镜像翻转" class="p-2.5 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-white/15 backdrop-blur-md transition active:scale-95">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+                </svg>
+            </button>
+            <!-- 展开/折叠设置面板 -->
+            <button id="btnSettings" title="水印与心率设置" class="p-2.5 rounded-full bg-rose-600/90 hover:bg-rose-500 border border-rose-400/30 backdrop-blur-md transition active:scale-95 shadow-lg shadow-rose-900/30">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主区域：全尺寸相机取景器 (Canvas) -->
+    <main class="flex-1 relative flex items-center justify-center bg-black overflow-hidden">
+        <!-- 隐藏的 Video 元素，用于捕获摄像头流 -->
+        <video id="cameraVideo" autoplay playsinline muted class="hidden"></video>
+
+        <!-- 实时合成画布（取景器） -->
+        <canvas id="previewCanvas" class="max-w-full max-h-full w-full h-full object-contain"></canvas>
+
+        <!-- 无摄像头 / 权限拒绝 降级提示界面 -->
+        <div id="fallbackOverlay" class="hidden absolute inset-0 z-20 bg-zinc-950/95 flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-4 text-rose-500">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18"/>
+                </svg>
+            </div>
+            <h2 class="text-xl font-bold text-white mb-2">无法访问摄像头</h2>
+            <p id="fallbackReason" class="text-sm text-zinc-400 max-w-sm mb-6">
+                未检测到摄像头设备，或浏览器拒绝了相机权限。请检查权限设置，或使用模拟演示背景体验心率水印。
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button id="btnRetryCam" class="px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium transition">
+                    重新请求摄像头
+                </button>
+                <button id="btnDemoMode" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold shadow-lg shadow-rose-900/40 transition">
+                    使用模拟演示背景
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部控制栏（快门、录像、最近拍摄预览） -->
+    <footer class="fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-black/90 via-black/60 to-transparent pb-6 pt-8 px-6">
+        <div class="max-w-md mx-auto flex items-center justify-between">
+            <!-- 左侧：最近拍摄缩略图 -->
+            <div class="w-16 flex justify-start">
+                <button id="btnLastCapture" class="hidden w-12 h-12 rounded-xl overflow-hidden border-2 border-white/40 bg-zinc-900 shadow-lg relative group active:scale-95 transition">
+                    <img id="thumbImg" src="" alt="最近拍摄" class="w-full h-full object-cover">
+                    <span id="thumbBadge" class="hidden absolute bottom-0.5 right-0.5 bg-red-600 text-[9px] text-white px-1 rounded font-bold">VID</span>
+                </button>
+                <div id="thumbPlaceholder" class="w-12 h-12 rounded-xl border border-white/10 bg-zinc-900/50 flex items-center justify-center text-zinc-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 中间：大快门拍照按钮 -->
+            <button id="btnShutter" title="拍照" class="relative w-20 h-20 rounded-full border-4 border-white flex items-center justify-center p-1.5 active:scale-90 transition-transform shadow-2xl">
+                <span class="w-full h-full rounded-full bg-white hover:bg-zinc-200 transition"></span>
+            </button>
+
+            <!-- 右侧：录像按钮 -->
+            <div class="w-16 flex justify-end">
+                <button id="btnRecord" title="开始/停止录像" class="w-12 h-12 rounded-full border-2 border-white/60 bg-zinc-900/70 flex items-center justify-center active:scale-95 transition backdrop-blur-md">
+                    <span id="recBtnInner" class="w-5 h-5 rounded-full bg-red-500 transition-all duration-200"></span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 设置面板（侧边栏 / 底部抽屉） -->
+    <aside id="settingsPanel" class="fixed inset-y-0 right-0 z-40 w-full sm:w-96 bg-zinc-950/95 backdrop-blur-xl border-l border-white/10 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+        <!-- 面板头部 -->
+        <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                <h2 class="text-base font-bold text-white">心率与水印设置</h2>
+            </div>
+            <button id="btnCloseSettings" class="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- 面板内容区 -->
+        <div class="flex-1 overflow-y-auto p-5 space-y-6 no-scrollbar">
+
+            <!-- 1. 心率数据源模块 -->
+            <section class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">心率数据源</h3>
+                    <span id="hrSourceBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-medium">模拟模式</span>
+                </div>
+
+                <!-- 蓝牙连接卡片 -->
+                <div class="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-sm font-semibold text-white">蓝牙心率广播 (BLE)</div>
+                            <div id="bleDeviceInfo" class="text-xs text-zinc-400 mt-0.5">支持佳明 / 小米 / 华为 / 心率带</div>
+                        </div>
+                        <button id="btnBlePanel" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition active:scale-95">
+                            连接设备
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 模拟心率控制 -->
+                <div id="simControls" class="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-medium text-zinc-200">模拟基准心率</span>
+                        <span class="text-sm font-bold text-rose-400"><span id="simBpmVal">132</span> BPM</span>
+                    </div>
+                    <input id="sliderSimBpm" type="range" min="50" max="200" value="132" class="w-full">
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="text-xs text-zinc-400">开启真实运动微幅波动</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input id="toggleFluctuate" type="checkbox" checked class="sr-only peer">
+                            <div class="w-9 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-500"></div>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 水印风格与文案 -->
+            <section class="space-y-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">水印风格</h3>
+                <div class="grid grid-cols-3 gap-2" id="styleSelector">
+                    <button data-style="card" class="style-btn py-2.5 px-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition">
+                        运动卡片
+                    </button>
+                    <button data-style="hud" class="style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition">
+                        极简透明
+                    </button>
+                    <button data-style="cyber" class="style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition">
+                        赛博霓虹
+                    </button>
+                </div>
+
+                <!-- 自定义文案 -->
+                <div class="pt-1">
+                    <label class="block text-xs text-zinc-400 mb-1.5">自定义水印标签 / 运动项目</label>
+                    <input id="inputCustomTag" type="text" maxlength="24" value="户外有氧跑 · 5KM" placeholder="输入自定义文案..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/15 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-rose-500 transition">
+                </div>
+            </section>
+
+            <!-- 3. 位置与尺寸调节 -->
+            <section class="space-y-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">位置与外观</h3>
+
+                <!-- 位置 4 选 1 -->
+                <div class="grid grid-cols-2 gap-2" id="posSelector">
+                    <button data-pos="tl" class="pos-btn py-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 text-xs font-medium hover:bg-zinc-800 transition">左上角</button>
+                    <button data-pos="tr" class="pos-btn py-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 text-xs font-medium hover:bg-zinc-800 transition">右上角</button>
+                    <button data-pos="bl" class="pos-btn py-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition">左下角</button>
+                    <button data-pos="br" class="pos-btn py-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 text-xs font-medium hover:bg-zinc-800 transition">右下角</button>
+                </div>
+
+                <!-- 透明度 -->
+                <div class="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 space-y-3">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-zinc-300">水印透明度</span>
+                            <span id="opacityVal" class="text-zinc-400 font-mono">92%</span>
+                        </div>
+                        <input id="sliderOpacity" type="range" min="30" max="100" value="92" class="w-full">
+                    </div>
+
+                    <!-- 缩放比例 -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-zinc-300">水印缩放比例</span>
+                            <span id="scaleVal" class="text-zinc-400 font-mono">100%</span>
+                        </div>
+                        <input id="sliderScale" type="range" min="65" max="140" value="100" class="w-full">
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. 演示背景切换 -->
+            <section class="pt-2 border-t border-white/10">
+                <button id="btnToggleDemoInSettings" class="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs text-zinc-300 font-medium transition">
+                    切换为模拟演示背景
+                </button>
+            </section>
+        </div>
+    </aside>
+
+    <!-- 拍摄结果预览与下载弹窗 -->
+    <div id="previewModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-white/15 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
+                <h3 id="modalTitle" class="text-sm font-bold text-white">照片预览</h3>
+                <button id="btnCloseModal" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="flex-1 bg-black flex items-center justify-center overflow-hidden p-2">
+                <img id="modalImg" src="" alt="预览照片" class="hidden max-h-[65vh] max-w-full rounded-xl object-contain">
+                <video id="modalVideo" controls playsinline class="hidden max-h-[65vh] max-w-full rounded-xl"></video>
+            </div>
+            <div class="p-4 border-t border-white/10 flex items-center justify-end gap-3 bg-zinc-900">
+                <button id="btnCloseModal2" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium transition">
+                    继续拍摄
+                </button>
+                <a id="btnDownloadMedia" href="#" download="HR_Cam.png" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-rose-900/30 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span>保存到本地</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 心率广播相机 · 核心逻辑
+         * 包含：摄像头管理、Web Bluetooth 心率解析、Canvas 实时水印合成、拍照与录像
+         */
+        (() => {
+            // ================= DOM 元素引用 =================
+            const video = document.getElementById('cameraVideo');
+            const canvas = document.getElementById('previewCanvas');
+            const ctx = canvas.getContext('2d', { alpha: false });
+
+            const fallbackOverlay = document.getElementById('fallbackOverlay');
+            const fallbackReason = document.getElementById('fallbackReason');
+            const flashOverlay = document.getElementById('flashOverlay');
+            const toastContainer = document.getElementById('toastContainer');
+
+            // 顶部栏
+            const btnBluetooth = document.getElementById('btnBluetooth');
+            const bleDot = document.getElementById('bleDot');
+            const bleText = document.getElementById('bleText');
+            const btnSwitchCam = document.getElementById('btnSwitchCam');
+            const btnMirror = document.getElementById('btnMirror');
+            const btnSettings = document.getElementById('btnSettings');
+            const recIndicator = document.getElementById('recIndicator');
+            const recTimer = document.getElementById('recTimer');
+
+            // 底部栏
+            const btnShutter = document.getElementById('btnShutter');
+            const btnRecord = document.getElementById('btnRecord');
+            const recBtnInner = document.getElementById('recBtnInner');
+            const btnLastCapture = document.getElementById('btnLastCapture');
+            const thumbImg = document.getElementById('thumbImg');
+            const thumbBadge = document.getElementById('thumbBadge');
+            const thumbPlaceholder = document.getElementById('thumbPlaceholder');
+
+            // 设置面板
+            const settingsPanel = document.getElementById('settingsPanel');
+            const btnCloseSettings = document.getElementById('btnCloseSettings');
+            const btnBlePanel = document.getElementById('btnBlePanel');
+            const bleDeviceInfo = document.getElementById('bleDeviceInfo');
+            const hrSourceBadge = document.getElementById('hrSourceBadge');
+            const sliderSimBpm = document.getElementById('sliderSimBpm');
+            const simBpmVal = document.getElementById('simBpmVal');
+            const toggleFluctuate = document.getElementById('toggleFluctuate');
+            const inputCustomTag = document.getElementById('inputCustomTag');
+            const sliderOpacity = document.getElementById('sliderOpacity');
+            const opacityVal = document.getElementById('opacityVal');
+            const sliderScale = document.getElementById('sliderScale');
+            const scaleVal = document.getElementById('scaleVal');
+            const btnToggleDemoInSettings = document.getElementById('btnToggleDemoInSettings');
+
+            // 降级按钮
+            const btnRetryCam = document.getElementById('btnRetryCam');
+            const btnDemoMode = document.getElementById('btnDemoMode');
+
+            // 预览弹窗
+            const previewModal = document.getElementById('previewModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalImg = document.getElementById('modalImg');
+            const modalVideo = document.getElementById('modalVideo');
+            const btnDownloadMedia = document.getElementById('btnDownloadMedia');
+            const btnCloseModal = document.getElementById('btnCloseModal');
+            const btnCloseModal2 = document.getElementById('btnCloseModal2');
+
+            // ================= 应用状态 =================
+            const state = {
+                // 相机状态
+                stream: null,
+                facingMode: 'user', // 'user' 前置 | 'environment' 后置
+                isMirrored: true,   // 前置默认镜像
+                demoMode: false,
+
+                // 心率状态
+                bpm: 132,
+                simBaseBpm: 132,
+                fluctuate: true,
+                bleConnected: false,
+                bleDevice: null,
+                bleCharacteristic: null,
+                bleDeviceName: '',
+
+                // 动画与波形状态
+                beatPhase: 0,       // 0 ~ 1 心跳周期相位
+                hrHistory: Array(60).fill(132), // 心率趋势波形缓冲
+                lastHistoryPush: 0,
+                demoTime: 0,
+
+                // 水印配置
+                style: 'card',      // 'card' | 'hud' | 'cyber'
+                position: 'bl',     // 'tl' | 'tr' | 'bl' | 'br'
+                opacity: 0.92,
+                scale: 1.0,
+                customTag: '户外有氧跑 · 5KM',
+
+                // 录像状态
+                isRecording: false,
+                mediaRecorder: null,
+                recordedChunks: [],
+                recStartTime: 0,
+                recInterval: null,
+
+                // 最近拍摄媒体
+                lastMedia: null     // { type: 'photo'|'video', url: string, filename: string, thumb: string }
+            };
+
+            // ================= 工具函数 =================
+
+            /** 显示轻量级 Toast 提示（替代 alert） */
+            function showToast(msg, type = 'info') {
+                const el = document.createElement('div');
+                const colors = {
+                    info: 'bg-zinc-800/95 border-white/15 text-white',
+                    success: 'bg-emerald-600/95 border-emerald-400/30 text-white',
+                    warn: 'bg-amber-600/95 border-amber-400/30 text-white',
+                    error: 'bg-rose-600/95 border-rose-400/30 text-white'
+                };
+                el.className = `px-4 py-2.5 rounded-2xl border backdrop-blur-md text-xs sm:text-sm font-medium shadow-xl transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+                el.textContent = msg;
+                toastContainer.appendChild(el);
+
+                requestAnimationFrame(() => {
+                    el.classList.remove('opacity-0', 'translate-y-2');
+                });
+                setTimeout(() => {
+                    el.classList.add('opacity-0', '-translate-y-2');
+                    setTimeout(() => el.remove(), 300);
+                }, 3000);
+            }
+
+            /** 使用 Web Audio API 合成清脆的快门音效 */
+            function playShutterSound() {
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    const audioCtx = new AudioCtx();
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(900, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.08);
+                    gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.09);
+                } catch (e) {
+                    // 忽略音频播放限制
+                }
+            }
+
+            /** 根据当前 BPM 计算心率区间名称与主题色 */
+            function getHeartRateZone(bpm) {
+                if (bpm < 90)  return { name: '静息', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.22)' };
+                if (bpm < 115) return { name: '热身', color: '#4ade80', bg: 'rgba(74, 222, 128, 0.22)' };
+                if (bpm < 138) return { name: '燃脂', color: '#facc15', bg: 'rgba(250, 204, 21, 0.22)' };
+                if (bpm < 158) return { name: '有氧', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.22)' };
+                if (bpm < 175) return { name: '无氧', color: '#f43f5e', bg: 'rgba(244, 63, 94, 0.25)' };
+                return               { name: '极限', color: '#e879f9', bg: 'rgba(232, 121, 249, 0.25)' };
+            }
+
+            /** 格式化日期时间 YYYY-MM-DD HH:mm:ss */
+            function formatDateTime(date) {
+                const pad = n => String(n).padStart(2, '0');
+                return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+            }
+
+            // ================= 摄像头管理 =================
+
+            async function startCamera() {
+                state.demoMode = false;
+                fallbackOverlay.classList.add('hidden');
+                btnToggleDemoInSettings.textContent = '切换为模拟演示背景';
+
+                // 停止旧流
+                if (state.stream) {
+                    state.stream.getTracks().forEach(t => t.stop());
+                    state.stream = null;
+                }
+
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showFallback('当前浏览器环境不支持调用摄像头（请确保使用 HTTPS 或 localhost 访问）。');
+                    return;
+                }
+
+                try {
+                    const constraints = {
+                        video: {
+                            facingMode: state.facingMode,
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 }
+                        },
+                        audio: false
+                    };
+                    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    state.stream = stream;
+                    video.srcObject = stream;
+                    await video.play();
+
+                    // 设置画布内部分辨率与视频一致，保证高清拍照
+                    canvas.width = video.videoWidth || 1280;
+                    canvas.height = video.videoHeight || 720;
+                } catch (err) {
+                    console.error('摄像头启动失败:', err);
+                    let msg = '无法访问摄像头，请检查设备连接或浏览器权限设置。';
+                    if (err.name === 'NotAllowedError') msg = '您拒绝了摄像头访问权限，请在浏览器地址栏允许权限后重试。';
+                    else if (err.name === 'NotFoundError') msg = '未在当前设备上检测到可用的摄像头。';
+                    showFallback(msg);
+                }
+            }
+
+            function showFallback(reason) {
+                fallbackReason.textContent = reason;
+                fallbackOverlay.classList.remove('hidden');
+            }
+
+            function enableDemoMode() {
+                if (state.stream) {
+                    state.stream.getTracks().forEach(t => t.stop());
+                    state.stream = null;
+                }
+                state.demoMode = true;
+                fallbackOverlay.classList.add('hidden');
+                canvas.width = 1280;
+                canvas.height = 720;
+                btnToggleDemoInSettings.textContent = '尝试重新开启真实摄像头';
+                showToast('已开启模拟演示背景', 'info');
+            }
+
+            // ================= Web Bluetooth 真实心率连接 =================
+
+            async function connectBluetoothHR() {
+                // 如果已连接，则断开
+                if (state.bleConnected && state.bleDevice) {
+                    if (state.bleDevice.gatt.connected) {
+                        state.bleDevice.gatt.disconnect();
+                    }
+                    onBleDisconnected();
+                    showToast('已断开蓝牙心率设备', 'info');
+                    return;
+                }
+
+                if (!navigator.bluetooth) {
+                    showToast('当前浏览器不支持 Web Bluetooth，请使用 Chrome / Edge 桌面版或安卓版。', 'warn');
+                    return;
+                }
+
+                try {
+                    showToast('正在搜索蓝牙心率广播设备...', 'info');
+                    const device = await navigator.bluetooth.requestDevice({
+                        filters: [{ services: ['heart_rate'] }]
+                    });
+
+                    state.bleDevice = device;
+                    device.addEventListener('gattserverdisconnected', onBleDisconnected);
+
+                    const server = await device.gatt.connect();
+                    const service = await server.getPrimaryService('heart_rate');
+                    const characteristic = await service.getCharacteristic('heart_rate_measurement');
+
+                    await characteristic.startNotifications();
+                    characteristic.addEventListener('characteristicvaluechanged', handleHeartRateChanged);
+
+                    state.bleCharacteristic = characteristic;
+                    state.bleConnected = true;
+                    state.bleDeviceName = device.name || '蓝牙心率设备';
+
+                    updateBleUI();
+                    showToast(`已连接：${state.bleDeviceName}`, 'success');
+                } catch (err) {
+                    if (err.name !== 'NotFoundError') {
+                        console.error('蓝牙连接失败:', err);
+                        showToast('蓝牙连接失败或已取消', 'error');
+                    }
+                }
+            }
+
+            /** 解析标准 BLE Heart Rate Measurement (0x2A37) 数据包 */
+            function handleHeartRateChanged(event) {
+                const value = event.target.value;
+                const flags = value.getUint8(0);
+                // 第 0 位为 1 表示心率值为 16 位无符号整数，否则为 8 位
+                const is16Bit = flags & 0x01;
+                const hr = is16Bit ? value.getUint16(1, true) : value.getUint8(1);
+                if (hr > 0 && hr < 250) {
+                    state.bpm = hr;
+                }
+            }
+
+            function onBleDisconnected() {
+                state.bleConnected = false;
+                state.bleDeviceName = '';
+                state.bleCharacteristic = null;
+                updateBleUI();
+            }
+
+            function updateBleUI() {
+                if (state.bleConnected) {
+                    bleDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]';
+                    bleText.textContent = `${state.bleDeviceName} · 已连接`;
+                    bleDeviceInfo.textContent = `已连接：${state.bleDeviceName}`;
+                    btnBlePanel.textContent = '断开连接';
+                    btnBlePanel.className = 'px-3 py-1.5 rounded-xl bg-zinc-700 hover:bg-zinc-600 text-white text-xs font-semibold transition active:scale-95';
+                    hrSourceBadge.textContent = '蓝牙实时广播';
+                    hrSourceBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-medium';
+                } else {
+                    bleDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]';
+                    bleText.textContent = '模拟心率 · 点击连蓝牙';
+                    bleDeviceInfo.textContent = '支持佳明 / 小米 / 华为 / 心率带';
+                    btnBlePanel.textContent = '连接设备';
+                    btnBlePanel.className = 'px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition active:scale-95';
+                    hrSourceBadge.textContent = '模拟模式';
+                    hrSourceBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-medium';
+                }
+            }
+
+            // ================= 模拟心率自然波动 =================
+            setInterval(() => {
+                if (!state.bleConnected) {
+                    if (state.fluctuate) {
+                        // 平滑微幅随机波动
+                        const delta = Math.round((Math.random() - 0.5) * 4);
+                        const target = state.simBaseBpm + delta;
+                        state.bpm = Math.max(45, Math.min(210, Math.round(state.bpm * 0.6 + target * 0.4)));
+                    } else {
+                        state.bpm = state.simBaseBpm;
+                    }
+                }
+            }, 900);
+
+            // ================= Canvas 实时渲染与水印绘制 =================
+
+            /** 绘制圆角矩形路径 */
+            function roundRectPath(c, x, y, w, h, r) {
+                c.beginPath();
+                c.moveTo(x + r, y);
+                c.lineTo(x + w - r, y);
+                c.quadraticCurveTo(x + w, y, x + w, y + r);
+                c.lineTo(x + w, y + h - r);
+                c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                c.lineTo(x + r, y + h);
+                c.quadraticCurveTo(x, y + h, x, y + h - r);
+                c.lineTo(x, y + r);
+                c.quadraticCurveTo(x, y, x + r, y);
+                c.closePath();
+            }
+
+            /** 绘制矢量红心图标 */
+            function drawHeart(c, cx, cy, size, color, glow = false) {
+                c.save();
+                c.translate(cx, cy);
+                if (glow) {
+                    c.shadowColor = color;
+                    c.shadowBlur = 16;
+                }
+                c.fillStyle = color;
+                c.beginPath();
+                const topCurveHeight = size * 0.3;
+                c.moveTo(0, topCurveHeight);
+                c.bezierCurveTo(0, 0, -size / 2, 0, -size / 2, topCurveHeight);
+                c.bezierCurveTo(-size / 2, (size + topCurveHeight) / 2, 0, (size + topCurveHeight) / 1.25, 0, size);
+                c.bezierCurveTo(0, (size + topCurveHeight) / 1.25, size / 2, (size + topCurveHeight) / 2, size / 2, topCurveHeight);
+                c.bezierCurveTo(size / 2, 0, 0, 0, 0, topCurveHeight);
+                c.closePath();
+                c.fill();
+                c.restore();
+            }
+
+            /** 绘制模拟演示动态背景 */
+            function drawDemoBackground(w, h, dt) {
+                state.demoTime += dt;
+                const t = state.demoTime;
+                const grad = ctx.createLinearGradient(0, 0, w, h);
+                grad.addColorStop(0, '#0f172a');
+                grad.addColorStop(0.5, '#1e1b4b');
+                grad.addColorStop(1, '#09090b');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+
+                // 动态氛围光斑
+                const x1 = w * (0.3 + 0.15 * Math.sin(t * 0.7));
+                const y1 = h * (0.4 + 0.15 * Math.cos(t * 0.5));
+                const rad1 = ctx.createRadialGradient(x1, y1, 10, x1, y1, w * 0.4);
+                rad1.addColorStop(0, 'rgba(244, 63, 94, 0.25)');
+                rad1.addColorStop(1, 'rgba(244, 63, 94, 0)');
+                ctx.fillStyle = rad1;
+                ctx.fillRect(0, 0, w, h);
+
+                const x2 = w * (0.7 + 0.12 * Math.cos(t * 0.6));
+                const y2 = h * (0.6 + 0.12 * Math.sin(t * 0.8));
+                const rad2 = ctx.createRadialGradient(x2, y2, 10, x2, y2, w * 0.35);
+                rad2.addColorStop(0, 'rgba(56, 189, 248, 0.2)');
+                rad2.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                ctx.fillStyle = rad2;
+                ctx.fillRect(0, 0, w, h);
+
+                // 居中演示提示
+                ctx.save();
+                ctx.fillStyle = 'rgba(255,255,255,0.18)';
+                ctx.font = `600 ${Math.round(w * 0.022)}px Inter, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText('DEMO MODE · 模拟演示取景画面', w / 2, h / 2);
+                ctx.restore();
+            }
+
+            /** 核心：在 Canvas 上绘制心率广播水印 */
+            function drawWatermark(w, h) {
+                const zone = getHeartRateZone(state.bpm);
+                // 基准缩放：以 1280px 宽度为参考，自适应不同分辨率
+                const baseUnit = Math.min(w, h) / 720;
+                const sc = baseUnit * state.scale;
+
+                const boxW = 360 * sc;
+                const boxH = 158 * sc;
+                const margin = 28 * sc;
+
+                // 计算四角坐标
+                let x = margin;
+                let y = h - boxH - margin;
+                if (state.position === 'tl') { x = margin; y = margin; }
+                else if (state.position === 'tr') { x = w - boxW - margin; y = margin; }
+                else if (state.position === 'br') { x = w - boxW - margin; y = h - boxH - margin; }
+
+                ctx.save();
+                ctx.globalAlpha = state.opacity;
+
+                // --- 1. 绘制水印背景容器（根据 3 种风格） ---
+                const radius = 20 * sc;
+                if (state.style === 'card') {
+                    // 运动卡片（磨砂玻璃质感）
+                    roundRectPath(ctx, x, y, boxW, boxH, radius);
+                    const bgGrad = ctx.createLinearGradient(x, y, x + boxW, y + boxH);
+                    bgGrad.addColorStop(0, 'rgba(18, 18, 22, 0.82)');
+                    bgGrad.addColorStop(1, 'rgba(28, 28, 35, 0.72)');
+                    ctx.fillStyle = bgGrad;
+                    ctx.fill();
+                    ctx.lineWidth = 1.5 * sc;
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+                    ctx.stroke();
+                } else if (state.style === 'cyber') {
+                    // 赛博霓虹
+                    roundRectPath(ctx, x, y, boxW, boxH, 12 * sc);
+                    ctx.fillStyle = 'rgba(8, 10, 20, 0.86)';
+                    ctx.fill();
+                    ctx.lineWidth = 2 * sc;
+                    ctx.strokeStyle = zone.color;
+                    ctx.shadowColor = zone.color;
+                    ctx.shadowBlur = 14 * sc;
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                } else {
+                    // 极简透明 HUD（仅文字阴影，无实心底框）
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+                    ctx.shadowBlur = 8 * sc;
+                }
+
+                // --- 2. 顶部行：LIVE 标识 + 自定义文案 + 心率区间胶囊 ---
+                const padX = 18 * sc;
+                const topY = y + 24 * sc;
+
+                // 红点 + 心率广播 · LIVE
+                ctx.beginPath();
+                ctx.arc(x + padX + 4 * sc, topY - 4 * sc, 4 * sc, 0, Math.PI * 2);
+                ctx.fillStyle = '#f43f5e';
+                ctx.fill();
+
+                ctx.font = `700 ${11 * sc}px Inter, sans-serif`;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.textAlign = 'left';
+                ctx.fillText('心率广播 · LIVE', x + padX + 14 * sc, topY);
+
+                // 心率区间标签胶囊（右上）
+                const zoneText = zone.name;
+                ctx.font = `700 ${11 * sc}px Inter, sans-serif`;
+                const ztw = ctx.measureText(zoneText).width + 16 * sc;
+                const zth = 20 * sc;
+                const zx = x + boxW - padX - ztw;
+                const zy = topY - 14 * sc;
+
+                roundRectPath(ctx, zx, zy, ztw, zth, 10 * sc);
+                ctx.fillStyle = state.style === 'cyber' ? zone.color : zone.bg;
+                ctx.fill();
+                ctx.fillStyle = state.style === 'cyber' ? '#09090b' : zone.color;
+                ctx.textAlign = 'center';
+                ctx.fillText(zoneText, zx + ztw / 2, topY - 0.5 * sc);
+
+                // --- 3. 中间行：动态跳动红心 + 醒目 BPM 数字 + 实时波形图 ---
+                // 计算心跳缩放脉冲（双峰心跳曲线）
+                const p = state.beatPhase;
+                let pulse = 1.0;
+                if (p < 0.15) pulse = 1.0 + 0.24 * Math.sin((p / 0.15) * Math.PI);
+                else if (p > 0.22 && p < 0.36) pulse = 1.0 + 0.12 * Math.sin(((p - 0.22) / 0.14) * Math.PI);
+
+                const heartSize = 26 * sc * pulse;
+                drawHeart(
+                    ctx,
+                    x + padX + 16 * sc,
+                    y + 52 * sc + (26 * sc - heartSize) / 2,
+                    heartSize,
+                    state.style === 'cyber' ? zone.color : '#f43f5e',
+                    true
+                );
+
+                // 核心 BPM 数字
+                ctx.textAlign = 'left';
+                ctx.font = `900 ${48 * sc}px Inter, sans-serif`;
+                ctx.fillStyle = '#ffffff';
+                const bpmStr = String(state.bpm);
+                ctx.fillText(bpmStr, x + padX + 42 * sc, y + 86 * sc);
+
+                const bpmWidth = ctx.measureText(bpmStr).width;
+                ctx.font = `700 ${13 * sc}px Inter, sans-serif`;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+                ctx.fillText('BPM', x + padX + 46 * sc + bpmWidth, y + 84 * sc);
+
+                // 实时心率趋势波形图（右侧）
+                const waveX = x + boxW - padX - 118 * sc;
+                const waveY = y + 48 * sc;
+                const waveW = 118 * sc;
+                const waveH = 40 * sc;
+
+                ctx.save();
+                ctx.beginPath();
+                const hist = state.hrHistory;
+                const minHr = Math.min(...hist, state.bpm - 15);
+                const maxHr = Math.max(...hist, state.bpm + 15);
+                const range = Math.max(20, maxHr - minHr);
+
+                for (let i = 0; i < hist.length; i++) {
+                    const px = waveX + (i / (hist.length - 1)) * waveW;
+                    const norm = (hist[i] - minHr) / range;
+                    const py = waveY + waveH - norm * waveH;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.strokeStyle = zone.color;
+                ctx.lineWidth = 2.2 * sc;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                if (state.style === 'cyber') {
+                    ctx.shadowColor = zone.color;
+                    ctx.shadowBlur = 8 * sc;
+                }
+                ctx.stroke();
+
+                // 波形末端亮点
+                const lastNorm = (hist[hist.length - 1] - minHr) / range;
+                const endY = waveY + waveH - lastNorm * waveH;
+                ctx.beginPath();
+                ctx.arc(waveX + waveW, endY, 3.2 * sc, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.restore();
+
+                // --- 4. 底部行：分隔线 + 自定义标签 + 实时日期时间 ---
+                const footY = y + boxH - 18 * sc;
+                if (state.style !== 'hud') {
+                    ctx.beginPath();
+                    ctx.moveTo(x + padX, footY - 22 * sc);
+                    ctx.lineTo(x + boxW - padX, footY - 22 * sc);
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+                    ctx.lineWidth = 1 * sc;
+                    ctx.stroke();
+                }
+
+                // 自定义文案（左）
+                ctx.font = `600 ${12 * sc}px Inter, sans-serif`;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.textAlign = 'left';
+                const tagText = state.customTag.trim() || '心率运动记录';
+                ctx.fillText(tagText, x + padX, footY);
+
+                // 实时时间（右）
+                ctx.font = `500 ${11 * sc}px Inter, monospace`;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+                ctx.textAlign = 'right';
+                ctx.fillText(formatDateTime(new Date()), x + boxW - padX, footY);
+
+                ctx.restore();
+            }
+
+            // ================= 主渲染循环 =================
+            let lastFrameTime = performance.now();
+
+            function renderLoop(now) {
+                const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+                lastFrameTime = now;
+
+                // 推进心跳相位（真实同步 BPM 频率）
+                state.beatPhase = (state.beatPhase + (state.bpm / 60) * dt) % 1;
+
+                // 每 250ms 推进一次波形数据，并在心跳瞬间加入轻微心电尖峰
+                if (now - state.lastHistoryPush > 220) {
+                    state.lastHistoryPush = now;
+                    const spike = state.beatPhase < 0.2 ? 4 : (state.beatPhase < 0.35 ? -2 : 0);
+                    state.hrHistory.push(state.bpm + spike);
+                    if (state.hrHistory.length > 50) state.hrHistory.shift();
+                }
+
+                const w = canvas.width;
+                const h = canvas.height;
+
+                // 1. 绘制背景视频或演示背景
+                if (state.demoMode) {
+                    drawDemoBackground(w, h, dt);
+                } else if (video.readyState >= 2) {
+                    // 确保画布尺寸与视频流同步
+                    if (video.videoWidth && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                    }
+                    ctx.save();
+                    if (state.isMirrored) {
+                        ctx.translate(canvas.width, 0);
+                        ctx.scale(-1, 1);
+                    }
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    ctx.restore();
+                } else {
+                    ctx.fillStyle = '#09090b';
+                    ctx.fillRect(0, 0, w, h);
+                }
+
+                // 2. 叠加心率广播水印
+                drawWatermark(canvas.width, canvas.height);
+
+                requestAnimationFrame(renderLoop);
+            }
+
+            // ================= 拍照功能 =================
+            function takePhoto() {
+                // 闪光灯动画与快门音效
+                playShutterSound();
+                flashOverlay.classList.remove('flash-active');
+                void flashOverlay.offsetWidth; // 强制重绘
+                flashOverlay.classList.add('flash-active');
+
+                try {
+                    const dataUrl = canvas.toDataURL('image/png', 1.0);
+                    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                    const filename = `HR_Cam_${state.bpm}BPM_${ts}.png`;
+
+                    state.lastMedia = {
+                        type: 'photo',
+                        url: dataUrl,
+                        filename,
+                        thumb: dataUrl
+                    };
+
+                    updateThumbnail();
+                    openPreviewModal();
+                    showToast('拍照成功，已合成心率水印', 'success');
+                } catch (err) {
+                    console.error('拍照失败:', err);
+                    showToast('拍照失败，请重试', 'error');
+                }
+            }
+
+            // ================= 录像功能 =================
+            function toggleRecording() {
+                if (state.isRecording) {
+                    stopRecording();
+                } else {
+                    startRecording();
+                }
+            }
+
+            function startRecording() {
+                if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+                    showToast('当前浏览器不支持网页录像功能', 'warn');
+                    return;
+                }
+
+                try {
+                    const stream = canvas.captureStream(30);
+                    // 优先选择兼容性最好的编码格式
+                    const mimeTypes = [
+                        'video/webm;codecs=vp9',
+                        'video/webm;codecs=vp8',
+                        'video/webm',
+                        'video/mp4'
+                    ];
+                    let selectedMime = '';
+                    for (const mt of mimeTypes) {
+                        if (MediaRecorder.isTypeSupported(mt)) {
+                            selectedMime = mt;
+                            break;
+                        }
+                    }
+
+                    state.recordedChunks = [];
+                    const options = selectedMime ? { mimeType: selectedMime } : {};
+                    const recorder = new MediaRecorder(stream, options);
+
+                    recorder.ondataavailable = (e) => {
+                        if (e.data && e.data.size > 0) {
+                            state.recordedChunks.push(e.data);
+                        }
+                    };
+
+                    recorder.onstop = () => {
+                        const ext = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+                        const blob = new Blob(state.recordedChunks, { type: selectedMime || 'video/webm' });
+                        const url = URL.createObjectURL(blob);
+                        const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                        const filename = `HR_Video_${ts}.${ext}`;
+                        const thumb = canvas.toDataURL('image/jpeg', 0.6);
+
+                        state.lastMedia = { type: 'video', url, filename, thumb };
+                        updateThumbnail();
+                        openPreviewModal();
+                        showToast('录像已保存，可点击下载', 'success');
+                    };
+
+                    recorder.start(200);
+                    state.mediaRecorder = recorder;
+                    state.isRecording = true;
+                    state.recStartTime = Date.now();
+
+                    // 更新 UI
+                    recIndicator.classList.remove('hidden');
+                    recIndicator.classList.add('flex');
+                    recBtnInner.classList.remove('rounded-full', 'w-5', 'h-5');
+                    recBtnInner.classList.add('rounded-sm', 'w-4', 'h-4');
+
+                    recTimer.textContent = '00:00';
+                    state.recInterval = setInterval(() => {
+                        const sec = Math.floor((Date.now() - state.recStartTime) / 1000);
+                        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+                        const s = String(sec % 60).padStart(2, '0');
+                        recTimer.textContent = `${m}:${s}`;
+                    }, 500);
+
+                    showToast('开始录制带心率水印的视频', 'info');
+                } catch (err) {
+                    console.error('录像启动失败:', err);
+                    showToast('无法启动录像，请检查浏览器支持', 'error');
+                }
+            }
+
+            function stopRecording() {
+                if (state.mediaRecorder && state.isRecording) {
+                    state.mediaRecorder.stop();
+                    state.isRecording = false;
+                    clearInterval(state.recInterval);
+
+                    recIndicator.classList.add('hidden');
+                    recIndicator.classList.remove('flex');
+                    recBtnInner.classList.add('rounded-full', 'w-5', 'h-5');
+                    recBtnInner.classList.remove('rounded-sm', 'w-4', 'h-4');
+                }
+            }
+
+            // ================= 缩略图与预览弹窗 =================
+            function updateThumbnail() {
+                if (!state.lastMedia) return;
+                thumbImg.src = state.lastMedia.thumb;
+                btnLastCapture.classList.remove('hidden');
+                thumbPlaceholder.classList.add('hidden');
+                if (state.lastMedia.type === 'video') {
+                    thumbBadge.classList.remove('hidden');
+                } else {
+                    thumbBadge.classList.add('hidden');
+                }
+            }
+
+            function openPreviewModal() {
+                if (!state.lastMedia) return;
+                previewModal.classList.remove('hidden');
+                btnDownloadMedia.href = state.lastMedia.url;
+                btnDownloadMedia.download = state.lastMedia.filename;
+
+                if (state.lastMedia.type === 'photo') {
+                    modalTitle.textContent = '高清照片预览（已合成心率水印）';
+                    modalImg.src = state.lastMedia.url;
+                    modalImg.classList.remove('hidden');
+                    modalVideo.classList.add('hidden');
+                    modalVideo.pause();
+                } else {
+                    modalTitle.textContent = '录像预览（已合成心率水印）';
+                    modalVideo.src = state.lastMedia.url;
+                    modalVideo.classList.remove('hidden');
+                    modalImg.classList.add('hidden');
+                }
+            }
+
+            function closePreviewModal() {
+                previewModal.classList.add('hidden');
+                modalVideo.pause();
+            }
+
+            // ================= 事件绑定 =================
+
+            // 蓝牙连接按钮（顶部栏 & 设置面板）
+            btnBluetooth.addEventListener('click', connectBluetoothHR);
+            btnBlePanel.addEventListener('click', connectBluetoothHR);
+
+            // 切换前后摄像头
+            btnSwitchCam.addEventListener('click', () => {
+                state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+                state.isMirrored = state.facingMode === 'user';
+                showToast(`已切换至${state.facingMode === 'user' ? '前置' : '后置'}摄像头`, 'info');
+                startCamera();
+            });
+
+            // 镜像翻转
+            btnMirror.addEventListener('click', () => {
+                state.isMirrored = !state.isMirrored;
+                showToast(state.isMirrored ? '已开启画面镜像' : '已关闭画面镜像', 'info');
+            });
+
+            // 设置面板开关
+            btnSettings.addEventListener('click', () => {
+                settingsPanel.classList.remove('translate-x-full');
+            });
+            btnCloseSettings.addEventListener('click', () => {
+                settingsPanel.classList.add('translate-x-full');
+            });
+
+            // 模拟心率调节
+            sliderSimBpm.addEventListener('input', (e) => {
+                state.simBaseBpm = parseInt(e.target.value, 10);
+                simBpmVal.textContent = state.simBaseBpm;
+                if (!state.bleConnected) {
+                    state.bpm = state.simBaseBpm;
+                }
+            });
+            toggleFluctuate.addEventListener('change', (e) => {
+                state.fluctuate = e.target.checked;
+            });
+
+            // 水印风格切换
+            document.querySelectorAll('.style-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.style = btn.dataset.style;
+                    document.querySelectorAll('.style-btn').forEach(b => {
+                        b.className = 'style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition';
+                    });
+                    btn.className = 'style-btn py-2.5 px-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition';
+                });
+            });
+
+            // 水印位置切换
+            document.querySelectorAll('.pos-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.position = btn.dataset.pos;
+                    document.querySelectorAll('.pos-btn').forEach(b => {
+                        b.className = 'pos-btn py-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 text-xs font-medium hover:bg-zinc-800 transition';
+                    });
+                    btn.className = 'pos-btn py-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition';
+                });
+            });
+
+            // 自定义文案、透明度、缩放
+            inputCustomTag.addEventListener('input', (e) => {
+                state.customTag = e.target.value;
+            });
+            sliderOpacity.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value, 10);
+                state.opacity = val / 100;
+                opacityVal.textContent = `${val}%`;
+            });
+            sliderScale.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value, 10);
+                state.scale = val / 100;
+                scaleVal.textContent = `${val}%`;
+            });
+
+            // 演示背景与重试
+            btnRetryCam.addEventListener('click', startCamera);
+            btnDemoMode.addEventListener('click', enableDemoMode);
+            btnToggleDemoInSettings.addEventListener('click', () => {
+                if (state.demoMode) startCamera();
+                else enableDemoMode();
+            });
+
+            // 快门、录像与预览弹窗
+            btnShutter.addEventListener('click', takePhoto);
+            btnRecord.addEventListener('click', toggleRecording);
+            btnLastCapture.addEventListener('click', openPreviewModal);
+            btnCloseModal.addEventListener('click', closePreviewModal);
+            btnCloseModal2.addEventListener('click', closePreviewModal);
+
+            // ================= 初始化启动 =================
+            window.addEventListener('load', () => {
+                canvas.width = 1280;
+                canvas.height = 720;
+                startCamera();
+                requestAnimationFrame(renderLoop);
+            });
+        })();
+    </script>
+</body>
 </html>
