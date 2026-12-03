@@ -9,6 +9,7 @@ import {
   Sliders,
   Sparkles,
 } from 'lucide-react';
+import type { BroadcastMode } from '../core/broadcastSync';
 import type {
   BluetoothDebugInfo,
   ChromaKeyMode,
@@ -33,6 +34,11 @@ interface ControlsDrawerProps {
   telemetry: HeartRateTelemetry;
   debugInfo: BluetoothDebugInfo;
   isConnectingBle: boolean;
+  broadcastMode: BroadcastMode;
+  broadcastSupported: boolean;
+  broadcastPacketCount: number;
+  broadcastLastSenderName: string | null;
+  broadcastLastUpdatedAt: number | null;
   activePreset: SimulatorPresetId | null;
   hrvEnabled: boolean;
   maxHr: number;
@@ -45,6 +51,7 @@ interface ControlsDrawerProps {
   onSelectTab: (tab: DrawerTabId) => void;
   onConnectBle: () => void;
   onDisconnectBle: () => void;
+  onSetBroadcastMode: (mode: BroadcastMode) => void;
   onSetBpm: (bpm: number) => void;
   onAdjustBpm: (delta: number) => void;
   onApplyPreset: (preset: SimulatorPresetId) => void;
@@ -69,7 +76,7 @@ const TABS: ReadonlyArray<{
 }> = [
   { id: 'themes', label: '主题', Icon: Palette },
   { id: 'simulator', label: '模拟', Icon: Activity },
-  { id: 'connection', label: '蓝牙', Icon: Bluetooth },
+  { id: 'connection', label: '连接', Icon: Bluetooth },
   { id: 'options', label: '设置', Icon: Sliders },
 ];
 
@@ -81,6 +88,11 @@ export function ControlsDrawer({
   telemetry,
   debugInfo,
   isConnectingBle,
+  broadcastMode,
+  broadcastSupported,
+  broadcastPacketCount,
+  broadcastLastSenderName,
+  broadcastLastUpdatedAt,
   activePreset,
   hrvEnabled,
   maxHr,
@@ -93,6 +105,7 @@ export function ControlsDrawer({
   onSelectTab,
   onConnectBle,
   onDisconnectBle,
+  onSetBroadcastMode,
   onSetBpm,
   onAdjustBpm,
   onApplyPreset,
@@ -120,8 +133,15 @@ export function ControlsDrawer({
           <ConnectionTab
             debugInfo={debugInfo}
             isConnecting={isConnectingBle}
+            activeThemeId={activeTheme?.id ?? 'persona5'}
+            broadcastMode={broadcastMode}
+            broadcastSupported={broadcastSupported}
+            broadcastPacketCount={broadcastPacketCount}
+            broadcastLastSenderName={broadcastLastSenderName}
+            broadcastLastUpdatedAt={broadcastLastUpdatedAt}
             onConnect={onConnectBle}
             onDisconnect={onDisconnectBle}
+            onSetBroadcastMode={onSetBroadcastMode}
           />
         );
       case 'simulator':
@@ -227,10 +247,11 @@ export function ControlsDrawer({
               onSelectTab('simulator');
               onSetOpen(!isOpen || activeTab !== 'simulator');
             }}
+            aria-label="打开心率模拟器"
           >
             <Activity size={14} />
             <strong>{telemetry.bpm}</strong>
-            <span>BPM</span>
+            <span className="mobile-bar-chip-unit">BPM</span>
           </button>
 
           <button
@@ -242,15 +263,19 @@ export function ControlsDrawer({
                 : undefined,
             }}
             onClick={onTriggerFunAction}
+            aria-label={activeTheme?.funActionLabel ?? '互动特效'}
           >
             <Sparkles size={14} />
-            <span>{activeTheme?.funActionLabel ?? '互动特效'}</span>
+            <span className="mobile-bar-fun-label">
+              {activeTheme?.funActionLabel ?? '互动特效'}
+            </span>
           </button>
 
           <button
             type="button"
             className={`mobile-bar-toggle ${isOpen ? 'is-open' : ''}`}
             onClick={() => onSetOpen(!isOpen)}
+            aria-label={isOpen ? '收起控制台' : '展开控制台'}
           >
             <Palette size={14} />
             <span>{isOpen ? '收起' : '控制台'}</span>
@@ -272,7 +297,7 @@ export function ControlsDrawer({
           type="button"
           className="desktop-drawer-collapsed-btn"
           onClick={() => onSetOpen(true)}
-          title="展开控制台（主题 / 模拟 / 蓝牙 / 设置）"
+          title="展开控制台（主题 / 模拟 / 连接 / 设置）"
         >
           <Sliders size={15} />
           <span>控制台</span>

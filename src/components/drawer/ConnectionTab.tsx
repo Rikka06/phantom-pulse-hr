@@ -1,32 +1,107 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
   Battery,
   Bluetooth,
   BluetoothOff,
+  Cast,
+  Check,
   CheckCircle2,
+  Copy,
   Cpu,
   Radio,
 } from 'lucide-react';
 import { getBluetoothSupportMessage } from '../../core/bluetooth';
+import {
+  type BroadcastMode,
+  buildBroadcastStudioUrl,
+  copyTextToClipboard,
+} from '../../core/broadcastSync';
 import type { BluetoothDebugInfo } from '../../core/types';
 
 interface ConnectionTabProps {
   debugInfo: BluetoothDebugInfo;
   isConnecting: boolean;
+  activeThemeId: string;
+  broadcastMode: BroadcastMode;
+  broadcastSupported: boolean;
+  broadcastPacketCount: number;
+  broadcastLastSenderName: string | null;
+  broadcastLastUpdatedAt: number | null;
   onConnect: () => void;
   onDisconnect: () => void;
+  onSetBroadcastMode: (mode: BroadcastMode) => void;
 }
 
 export const ConnectionTab = memo(function ConnectionTab({
   debugInfo,
   isConnecting,
+  activeThemeId,
+  broadcastMode,
+  broadcastSupported,
+  broadcastPacketCount,
+  broadcastLastSenderName,
+  broadcastLastUpdatedAt,
   onConnect,
   onDisconnect,
+  onSetBroadcastMode,
 }: ConnectionTabProps) {
   const supportWarning = getBluetoothSupportMessage();
   const isConnected = debugInfo.state === 'connected';
+  const [copiedTarget, setCopiedTarget] = useState<'obs' | 'receive' | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const targetThemeId = activeThemeId || 'persona5';
+  const obsCleanUrl = buildBroadcastStudioUrl({
+    themeId: targetThemeId,
+    clean: true,
+  });
+  const receiverUrl = buildBroadcastStudioUrl({
+    themeId: targetThemeId,
+    clean: true,
+    broadcastReceive: true,
+  });
+
+  const handleCopyUrl = async (target: 'obs' | 'receive', url: string) => {
+    const ok = await copyTextToClipboard(url);
+    if (!ok) return;
+    setCopiedTarget(target);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedTarget(null);
+    }, 1800);
+  };
+
+  const broadcastBadgeClass = !broadcastSupported
+    ? 'is-muted'
+    : broadcastMode === 'send'
+      ? 'is-ok'
+      : broadcastMode === 'receive'
+        ? broadcastPacketCount > 0
+          ? 'is-ok'
+          : 'is-pending'
+        : 'is-muted';
+
+  const broadcastBadgeLabel = !broadcastSupported
+    ? '浏览器不支持'
+    : broadcastMode === 'send'
+      ? '发送广播中'
+      : broadcastMode === 'receive'
+        ? broadcastPacketCount > 0
+          ? '已接收同步'
+          : '等待信号...'
+        : '未开启';
 
   const contactText =
     debugInfo.sensorContactSupported === null
@@ -143,6 +218,124 @@ export const ConnectionTab = memo(function ConnectionTab({
               {debugInfo.hrFormat ? debugInfo.hrFormat.toUpperCase() : '—'}
             </strong>
           </div>
+        </div>
+      </div>
+
+      <div className="drawer-card">
+        <div className="drawer-card-header">
+          <div className="drawer-card-title">
+            <Cast size={15} />
+            <span>心率广播 &amp; OBS 推流</span>
+          </div>
+          <span className={`status-badge ${broadcastBadgeClass}`}>
+            {broadcastBadgeLabel}
+          </span>
+        </div>
+
+        <p className="drawer-helper-text">
+          在同一浏览器同源标签页间实时广播心率数据（适合主控台连接蓝牙或模拟器后，向纯净接收窗口同步画面用于直播采集）。
+        </p>
+
+        {!broadcastSupported && (
+          <div className="drawer-alert drawer-alert-warn" role="status">
+            <AlertCircle size={15} />
+            <p>当前环境不支持 BroadcastChannel API，同源标签页广播不可用。</p>
+          </div>
+        )}
+
+        <div className="broadcast-mode-row" role="group" aria-label="心率广播模式切换">
+          <button
+            type="button"
+            disabled={!broadcastSupported}
+            aria-pressed={broadcastMode === 'send'}
+            className={`shell-btn broadcast-toggle-btn ${
+              broadcastMode === 'send' ? 'is-active' : ''
+            }`}
+            onClick={() =>
+              onSetBroadcastMode(broadcastMode === 'send' ? 'off' : 'send')
+            }
+          >
+            <Radio size={14} />
+            <span>发送实时心率广播</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!broadcastSupported}
+            aria-pressed={broadcastMode === 'receive'}
+            className={`shell-btn broadcast-toggle-btn ${
+              broadcastMode === 'receive' ? 'is-active' : ''
+            }`}
+            onClick={() =>
+              onSetBroadcastMode(broadcastMode === 'receive' ? 'off' : 'receive')
+            }
+          >
+            <Activity size={14} />
+            <span>接收同源广播</span>
+          </button>
+        </div>
+
+        {broadcastMode !== 'off' && (
+          <div className="ble-debug-rows broadcast-status-box">
+            <div className="ble-debug-row">
+              <span>{broadcastMode === 'send' ? '已发送帧数' : '已接收帧数'}</span>
+              <code>{broadcastPacketCount} 帧</code>
+            </div>
+            {broadcastMode === 'receive' && (
+              <div className="ble-debug-row">
+                <span>远端信号源</span>
+                <code>{broadcastLastSenderName ?? '等待发射端...'}</code>
+              </div>
+            )}
+            <div className="ble-debug-row">
+              <span>最近同步</span>
+              <code>
+                {broadcastLastUpdatedAt
+                  ? new Date(broadcastLastUpdatedAt).toLocaleTimeString()
+                  : '—'}
+              </code>
+            </div>
+          </div>
+        )}
+
+        <div className="broadcast-copy-stack">
+          <button
+            type="button"
+            className={`shell-btn shell-btn-full broadcast-copy-btn ${
+              copiedTarget === 'obs' ? 'is-copied' : ''
+            }`}
+            onClick={() => void handleCopyUrl('obs', obsCleanUrl)}
+            title={obsCleanUrl}
+          >
+            {copiedTarget === 'obs' ? <Check size={14} /> : <Copy size={14} />}
+            <span>
+              {copiedTarget === 'obs'
+                ? '已复制 OBS 纯净链接!'
+                : '复制 OBS 纯净链接'}
+            </span>
+            <code className="broadcast-query-tag">
+              ?theme={targetThemeId}&amp;clean=1
+            </code>
+          </button>
+
+          <button
+            type="button"
+            className={`shell-btn shell-btn-full broadcast-copy-btn ${
+              copiedTarget === 'receive' ? 'is-copied' : ''
+            }`}
+            onClick={() => void handleCopyUrl('receive', receiverUrl)}
+            title={receiverUrl}
+          >
+            {copiedTarget === 'receive' ? <Check size={14} /> : <Copy size={14} />}
+            <span>
+              {copiedTarget === 'receive'
+                ? '已复制广播接收链接!'
+                : '复制广播接收链接'}
+            </span>
+            <code className="broadcast-query-tag">
+              ?theme={targetThemeId}&amp;clean=1&amp;broadcast=receive
+            </code>
+          </button>
         </div>
       </div>
 
