@@ -7,10 +7,12 @@ import {
   Hand,
   Maximize2,
   Minimize2,
+  Radio,
   Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import type { BroadcastMode } from '../core/broadcastSync';
 import type { HeartRateTelemetry, HeartRateThemePlugin } from '../core/types';
 
 interface TopQuickBarProps {
@@ -19,6 +21,7 @@ interface TopQuickBarProps {
   isMuted: boolean;
   isHudHidden: boolean;
   isFullscreen: boolean;
+  broadcastMode?: BroadcastMode;
   onTriggerFunAction: () => void;
   onToggleMute: () => void;
   onToggleHudHidden: () => void;
@@ -44,6 +47,7 @@ export function TopQuickBar({
   isMuted,
   isHudHidden,
   isFullscreen,
+  broadcastMode = 'off',
   onTriggerFunAction,
   onToggleMute,
   onToggleHudHidden,
@@ -113,6 +117,19 @@ export function TopQuickBar({
             <span>{telemetry.batteryLevel}%</span>
           </span>
         )}
+        {broadcastMode !== 'off' && (
+          <span
+            className={`quick-broadcast-tag is-${broadcastMode}`}
+            title={
+              broadcastMode === 'send'
+                ? '正在发送同源心率广播'
+                : '正在接收同源心率广播'
+            }
+          >
+            <Radio size={11} />
+            <span>{broadcastMode === 'send' ? 'TX' : 'RX'}</span>
+          </span>
+        )}
       </div>
 
       <button
@@ -124,6 +141,7 @@ export function TopQuickBar({
         }}
         onClick={onTriggerFunAction}
         title={`${funLabel} (快捷键 Enter / E)`}
+        aria-label={funLabel}
       >
         <Sparkles size={14} style={{ color: accentColor }} />
         <span className="quick-btn-label">{funLabel}</span>
@@ -165,7 +183,9 @@ export function TopQuickBar({
         aria-label={isFullscreen ? '退出全屏' : '一键全屏'}
       >
         {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-        <span>{isFullscreen ? '退出全屏' : '一键全屏'}</span>
+        <span className="quick-btn-fullscreen-label">
+          {isFullscreen ? '退出全屏' : '一键全屏'}
+        </span>
         <kbd className="quick-kbd">F</kbd>
       </button>
     </header>

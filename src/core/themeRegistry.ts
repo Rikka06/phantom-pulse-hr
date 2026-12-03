@@ -9,12 +9,12 @@ import type {
  * Any additional themes added later appear cleanly after these in ID order.
  */
 export const CURATED_THEME_ORDER: readonly string[] = [
+  'persona5',
   'super-mario',
   'gta5',
   'minecraft',
   'resident-evil',
   'zelda',
-  'persona5',
   'cyberpunk2077',
   'pokemon',
   'eva',

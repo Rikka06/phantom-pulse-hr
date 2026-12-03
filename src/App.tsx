@@ -9,6 +9,12 @@ import {
   isWebBluetoothSupported,
 } from './core/bluetooth';
 import {
+  BROADCAST_RECEIVER_DEVICE_NAME,
+  type BroadcastMode,
+  HeartRateBroadcastSync,
+  isBroadcastChannelSupported,
+} from './core/broadcastSync';
+import {
   DEFAULT_MAX_HR,
   HeartRateEngine,
   useHeartRateEngine,
@@ -28,24 +34,47 @@ import type {
 } from './core/types';
 
 const STORAGE_KEYS = {
-  themeId: 'pulsehud.activeThemeId',
+  themeId: 'pulsehud.v2.activeThemeId',
   maxHr: 'pulsehud.maxHr',
   hrvEnabled: 'pulsehud.hrvEnabled',
   chromaKey: 'pulsehud.chromaKey',
   themeOptionsPrefix: 'pulsehud.themeOptions.',
 } as const;
 
+const MOBILE_VIEWPORT_QUERY =
+  '(max-width: 767px), (max-height: 540px) and (orientation: landscape)';
+
+function detectMobileViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (typeof window.matchMedia === 'function') {
+    return window.matchMedia(MOBILE_VIEWPORT_QUERY).matches;
+  }
+  return (
+    window.innerWidth < 768 ||
+    (window.innerHeight <= 540 && window.innerWidth > window.innerHeight)
+  );
+}
+
 function readInitialQueryParams(): {
   themeParam: string | null;
   cleanParam: boolean;
+  broadcastParam: BroadcastMode;
 } {
   if (typeof window === 'undefined') {
-    return { themeParam: null, cleanParam: false };
+    return { themeParam: null, cleanParam: false, broadcastParam: 'off' };
   }
   const params = new URLSearchParams(window.location.search);
+  const rawBroadcast = params.get('broadcast');
+  const broadcastParam: BroadcastMode =
+    rawBroadcast === 'receive'
+      ? 'receive'
+      : rawBroadcast === 'send'
+        ? 'send'
+        : 'off';
   return {
     themeParam: params.get('theme'),
     cleanParam: params.get('clean') === '1' || params.get('hud') === '0',
+    broadcastParam,
   };
 }
 
@@ -66,11 +95,12 @@ function getFullscreenElement(): Element | null {
 
 export function App() {
   const themes = useMemo(() => getAllThemes(), []);
-  const { themeParam, cleanParam } = useMemo(() => readInitialQueryParams(), []);
-
-  const [isMobile, setIsMobile] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  const { themeParam, cleanParam, broadcastParam } = useMemo(
+    () => readInitialQueryParams(),
+    []
   );
+
+  const [isMobile, setIsMobile] = useState<boolean>(() => detectMobileViewport());
 
   const [activeThemeId, setActiveThemeId] = useState<string | null>(() => {
     if (themes.length === 0) return null;
@@ -164,10 +194,24 @@ export function App() {
   const [tapCount, setTapCount] = useState<number>(0);
 
   const [isHudHidden, setIsHudHidden] = useState<boolean>(cleanParam);
-  const [drawerOpen, setDrawerOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 && !cleanParam : false
-  );
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<DrawerTabId>('themes');
+
+  const [broadcastMode, setBroadcastMode] = useState<BroadcastMode>(broadcastParam);
+  const broadcastSupported = useMemo(() => isBroadcastChannelSupported(), []);
+  const [broadcastPacketCount, setBroadcastPacketCount] = useState<number>(0);
+  const [broadcastLastSenderName, setBroadcastLastSenderName] = useState<string | null>(
+    null
+  );
+  const [broadcastLastUpdatedAt, setBroadcastLastUpdatedAt] = useState<number | null>(
+    null
+  );
+  const broadcastSyncRef = useRef<HeartRateBroadcastSync | null>(null);
+  const lastSentAtRef = useRef<number>(0);
+  const lastSentBpmRef = useRef<number | null>(null);
+  const lastSentPausedRef = useRef<boolean | null>(null);
+  const telemetryRef = useRef(telemetry);
+  telemetryRef.current = telemetry;
 
   const [nativeFullscreen, setNativeFullscreen] = useState<boolean>(false);
   const [immersiveFallback, setImmersiveFallback] = useState<boolean>(false);
@@ -196,6 +240,8 @@ export function App() {
   }));
 
   const bleClientRef = useRef<HeartRateBluetoothClient | null>(null);
+  const bleStateRef = useRef(bleDebug.state);
+  bleStateRef.current = bleDebug.state;
 
   // Wire engine stage element & audio beat callback
   useEffect(() => {
@@ -252,14 +298,161 @@ export function App() {
     };
   }, [engine]);
 
-  // Responsive viewport listener
+  // Responsive viewport listener (portrait mobile + mobile landscape)
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    const update = () => setIsMobile(mq.matches);
+    const mq = window.matchMedia(MOBILE_VIEWPORT_QUERY);
+    const update = () => setIsMobile(detectMobileViewport());
     update();
     mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    window.addEventListener('resize', update);
+    return () => {
+      mq.removeEventListener('change', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
+
+  const publishCurrentSnapshot = useCallback((force = false) => {
+    const sync = broadcastSyncRef.current;
+    if (!sync) return;
+    const now = Date.now();
+    const snap = telemetryRef.current;
+    const bpmChanged = lastSentBpmRef.current !== snap.bpm;
+    const pauseChanged = lastSentPausedRef.current !== snap.isPaused;
+    if (!force && !bpmChanged && !pauseChanged && now - lastSentAtRef.current < 180) {
+      return;
+    }
+    const ok = sync.publish({
+      bpm: snap.bpm,
+      rrIntervalsMs: snap.rrIntervalsMs.slice(-4),
+      batteryLevel: snap.batteryLevel,
+      deviceName:
+        snap.deviceName ??
+        (snap.source === 'tap' ? '手动测拍' : 'PulseHUD 模拟器'),
+      sensorContact: snap.sensorContact,
+      isPaused: snap.isPaused,
+    });
+    if (ok) {
+      lastSentAtRef.current = now;
+      lastSentBpmRef.current = snap.bpm;
+      lastSentPausedRef.current = snap.isPaused;
+      setBroadcastPacketCount((c) => c + 1);
+      setBroadcastLastUpdatedAt(now);
+    }
+  }, []);
+
+  // BroadcastChannel same-origin telemetry transmitter / receiver
+  useEffect(() => {
+    if (broadcastMode === 'off') {
+      setBroadcastPacketCount(0);
+      setBroadcastLastSenderName(null);
+      setBroadcastLastUpdatedAt(null);
+      return;
+    }
+
+    const sync = new HeartRateBroadcastSync();
+    broadcastSyncRef.current = sync;
+    setBroadcastPacketCount(0);
+    setBroadcastLastSenderName(null);
+    setBroadcastLastUpdatedAt(null);
+
+    if (broadcastMode === 'send') {
+      lastSentAtRef.current = 0;
+      lastSentBpmRef.current = null;
+      lastSentPausedRef.current = null;
+      publishCurrentSnapshot(true);
+
+      const heartbeatId = window.setInterval(() => {
+        if (Date.now() - lastSentAtRef.current >= 420) {
+          publishCurrentSnapshot(true);
+        }
+      }, 450);
+
+      return () => {
+        window.clearInterval(heartbeatId);
+        sync.publishBye();
+        sync.close();
+        if (broadcastSyncRef.current === sync) {
+          broadcastSyncRef.current = null;
+        }
+      };
+    }
+
+    if (bleStateRef.current === 'connected' || bleStateRef.current === 'connecting') {
+      void bleClientRef.current?.disconnect(false);
+    }
+    engine.setBluetoothConnected(true, BROADCAST_RECEIVER_DEVICE_NAME);
+    setActivePreset(null);
+
+    let hasReceivedPacket = false;
+    let lastRrSignature = '';
+
+    const unsub = sync.subscribe(
+      (packet) => {
+        const rrSig = packet.rrIntervalsMs.join(',');
+        let rrToPush: number[] = [];
+        if (!hasReceivedPacket) {
+          rrToPush = packet.rrIntervalsMs;
+          hasReceivedPacket = true;
+          lastRrSignature = rrSig;
+        } else if (rrSig !== lastRrSignature && packet.rrIntervalsMs.length > 0) {
+          rrToPush = packet.rrIntervalsMs.slice(-1);
+          lastRrSignature = rrSig;
+        }
+
+        engine.pushBluetoothMeasurement({
+          bpm: packet.bpm,
+          sensorContact: packet.sensorContact,
+          rrIntervalsMs: rrToPush,
+        });
+        engine.setBatteryLevel(packet.batteryLevel);
+        if (
+          typeof packet.isPaused === 'boolean' &&
+          engine.getSnapshot().isPaused !== packet.isPaused
+        ) {
+          engine.setPaused(packet.isPaused);
+        }
+
+        setBroadcastPacketCount((c) => c + 1);
+        setBroadcastLastSenderName(packet.deviceName);
+        setBroadcastLastUpdatedAt(Date.now());
+      },
+      () => {
+        setBroadcastLastSenderName(null);
+      }
+    );
+
+    return () => {
+      unsub();
+      sync.close();
+      if (broadcastSyncRef.current === sync) {
+        broadcastSyncRef.current = null;
+      }
+      if (
+        bleStateRef.current !== 'connected' &&
+        bleStateRef.current !== 'connecting' &&
+        engine.getSnapshot().deviceName === BROADCAST_RECEIVER_DEVICE_NAME
+      ) {
+        engine.setBluetoothConnected(false, null);
+        engine.setPaused(false);
+      }
+    };
+  }, [broadcastMode, engine, publishCurrentSnapshot]);
+
+  // Reactive broadcast push when BPM / beat / BLE metadata updates in send mode
+  useEffect(() => {
+    if (broadcastMode !== 'send') return;
+    publishCurrentSnapshot(false);
+  }, [
+    broadcastMode,
+    telemetry.bpm,
+    telemetry.beatCount,
+    telemetry.sensorContact,
+    telemetry.batteryLevel,
+    telemetry.deviceName,
+    telemetry.isPaused,
+    telemetry.source,
+    publishCurrentSnapshot,
+  ]);
 
   // Native Fullscreen listener (standard + webkit)
   useEffect(() => {
@@ -459,6 +652,10 @@ export function App() {
 
   const handleConnectBle = useCallback(async () => {
     if (!bleClientRef.current) return;
+    if (broadcastMode === 'receive') {
+      setBroadcastMode('off');
+    }
+    bleStateRef.current = 'connecting';
     setIsConnectingBle(true);
     try {
       await bleClientRef.current.connect();
@@ -470,12 +667,19 @@ export function App() {
     } finally {
       setIsConnectingBle(false);
     }
-  }, [engine]);
+  }, [broadcastMode, engine]);
 
   const handleDisconnectBle = useCallback(async () => {
     await bleClientRef.current?.disconnect(true);
     engine.setBluetoothConnected(false, null);
   }, [engine]);
+
+  const handleSetBroadcastMode = useCallback(async (nextMode: BroadcastMode) => {
+    if (nextMode === 'receive' && bleStateRef.current === 'connected') {
+      await bleClientRef.current?.disconnect(true);
+    }
+    setBroadcastMode(nextMode);
+  }, []);
 
   const handleSetBpm = useCallback(
     (bpm: number) => {
@@ -585,6 +789,7 @@ export function App() {
       className={`app-stage-root ${immersiveFallback ? 'is-immersive' : ''} ${
         isHudHidden ? 'is-hud-hidden' : ''
       }`}
+      data-theme={activeTheme?.id ?? ''}
       data-chroma={chromaKey}
       onClick={handleStageClick}
     >
@@ -627,6 +832,7 @@ export function App() {
         isMuted={isMuted}
         isHudHidden={isHudHidden}
         isFullscreen={isFullscreen}
+        broadcastMode={broadcastMode}
         onTriggerFunAction={handleTriggerFunAction}
         onToggleMute={handleToggleMute}
         onToggleHudHidden={() => setIsHudHidden((v) => !v)}
@@ -641,6 +847,11 @@ export function App() {
         telemetry={telemetry}
         debugInfo={bleDebug}
         isConnectingBle={isConnectingBle}
+        broadcastMode={broadcastMode}
+        broadcastSupported={broadcastSupported}
+        broadcastPacketCount={broadcastPacketCount}
+        broadcastLastSenderName={broadcastLastSenderName}
+        broadcastLastUpdatedAt={broadcastLastUpdatedAt}
         activePreset={activePreset}
         hrvEnabled={hrvEnabled}
         maxHr={maxHr}
@@ -653,6 +864,7 @@ export function App() {
         onSelectTab={setActiveTab}
         onConnectBle={() => void handleConnectBle()}
         onDisconnectBle={() => void handleDisconnectBle()}
+        onSetBroadcastMode={(mode) => void handleSetBroadcastMode(mode)}
         onSetBpm={handleSetBpm}
         onAdjustBpm={handleAdjustBpm}
         onApplyPreset={handleApplyPreset}
