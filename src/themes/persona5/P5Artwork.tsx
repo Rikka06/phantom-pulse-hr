@@ -5,6 +5,7 @@ interface RansomTextProps {
   size?: number;
   inverted?: boolean;
   pulseBoost?: number;
+  className?: string;
 }
 
 const ROTATIONS = [-6, 4, -4, 7, -5, 3, -7, 5, -3, 6];
@@ -18,11 +19,15 @@ export const RansomText: React.FC<RansomTextProps> = ({
   size = 18,
   inverted = false,
   pulseBoost = 0,
+  className,
 }) => {
   const chars = Array.from(text);
 
   return (
-    <span className="p5-ransom-line" aria-label={text}>
+    <span
+      className={className ? `p5-ransom-line ${className}` : 'p5-ransom-line'}
+      aria-label={text}
+    >
       {chars.map((ch, idx) => {
         if (ch === ' ') {
           return <span key={`sp-${idx}`} className="p5-ransom-space" />;
@@ -184,7 +189,7 @@ export const PhantomEmblemSvg: React.FC<{
 export const PhantomMaskIcon: React.FC<{ slot: string }> = ({ slot }) => {
   if (slot === 'mona') {
     return (
-      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true">
+      <svg viewBox="0 0 48 48" className="p5-mask-icon-svg" aria-hidden="true">
         <path
           d="M8 10 L18 18 L30 18 L40 10 L41 34 L24 42 L7 34 Z"
           fill="#0D0D0D"
@@ -199,7 +204,7 @@ export const PhantomMaskIcon: React.FC<{ slot: string }> = ({ slot }) => {
   }
   if (slot === 'crow') {
     return (
-      <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true">
+      <svg viewBox="0 0 48 48" className="p5-mask-icon-svg" aria-hidden="true">
         <path
           d="M6 20 L18 14 L24 38 L30 14 L42 20 L34 32 L24 42 L14 32 Z"
           fill="#D92323"
@@ -212,7 +217,7 @@ export const PhantomMaskIcon: React.FC<{ slot: string }> = ({ slot }) => {
     );
   }
   return (
-    <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true">
+    <svg viewBox="0 0 48 48" className="p5-mask-icon-svg" aria-hidden="true">
       <path
         d="M5 17 L18 14 L24 23 L30 14 L43 17 L35 33 L24 39 L13 33 Z"
         fill="#FFFFFF"

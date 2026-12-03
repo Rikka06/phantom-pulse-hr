@@ -3,10 +3,12 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 52% 46%, #2a0609 0%, #120406 46%, #080808 100%);
+  background: radial-gradient(circle at 38% 48%, #2a0609 0%, #120406 48%, #080808 100%);
   color: #ffffff;
-  font-family: 'Impact', 'Arial Black', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  font-family: 'Impact', 'DIN Condensed', 'Roboto Condensed', 'Arial Black', 'Noto Sans SC',
+    'Microsoft YaHei', sans-serif;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .p5-stage.p5-chroma {
@@ -14,10 +16,12 @@
 }
 
 .p5-stage.p5-zone-rest {
-  background: radial-gradient(circle at 52% 46%, #07192e 0%, #060b14 54%, #050508 100%);
+  background: radial-gradient(circle at 38% 48%, #07192e 0%, #060b14 54%, #050508 100%);
 }
 
-/* Halftone & Comic Burst Backdrop */
+/* ============================================================
+   Halftone & Comic Burst Backdrop
+   ============================================================ */
 .p5-bg-halftone {
   position: absolute;
   inset: -12%;
@@ -27,8 +31,8 @@
     radial-gradient(rgba(255, 255, 255, 0.08) 1.5px, transparent 1.8px);
   background-size: 22px 22px, 34px 34px;
   background-position: 0 0, 11px 11px;
-  mask-image: radial-gradient(circle at 52% 48%, rgba(0, 0, 0, 0.95) 20%, transparent 78%);
-  -webkit-mask-image: radial-gradient(circle at 52% 48%, rgba(0, 0, 0, 0.95) 20%, transparent 78%);
+  mask-image: radial-gradient(circle at 36% 50%, rgba(0, 0, 0, 0.95) 20%, transparent 78%);
+  -webkit-mask-image: radial-gradient(circle at 36% 50%, rgba(0, 0, 0, 0.95) 20%, transparent 78%);
   transform-origin: center;
   transition: opacity 0.25s ease;
 }
@@ -67,16 +71,17 @@
 .p5-bg-starburst-wrap {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  overflow: hidden;
 }
 
 .p5-bg-starburst-svg {
-  width: min(92vw, 760px);
-  height: min(92vw, 760px);
+  width: clamp(280px, 44vw, 620px);
+  height: clamp(280px, 44vw, 620px);
+  max-height: 112dvh;
   opacity: 0.92;
   will-change: transform;
 }
@@ -85,7 +90,7 @@
 .p5-float-star {
   position: absolute;
   pointer-events: none;
-  opacity: 0.65;
+  opacity: 0.62;
   animation: p5-star-bob 3.6s ease-in-out infinite;
 }
 
@@ -99,38 +104,41 @@
   }
 }
 
-/* Top-Left Date & Zone Badge */
+/* ============================================================
+   Top-Left Metaverse Calendar & Zone Badge
+   ============================================================ */
 .p5-top-badge {
   position: absolute;
-  left: max(14px, env(safe-area-inset-left));
-  top: 62px;
-  z-index: 12;
+  left: max(16px, env(safe-area-inset-left));
+  top: max(60px, calc(env(safe-area-inset-top) + 48px));
+  z-index: 16;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
   transition: top 0.2s ease;
 }
 
 .p5-stage.p5-hud-hidden .p5-top-badge {
-  top: max(16px, env(safe-area-inset-top));
+  top: max(14px, env(safe-area-inset-top));
 }
 
 .p5-date-card {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 18px 8px 14px;
+  gap: 8px;
+  padding: 6px 14px 6px 12px;
   background: #0d0d0d;
   border: 3px solid #ffffff;
-  box-shadow: 6px 6px 0 #d92323;
-  transform: skewX(-16deg) rotate(-2deg);
+  box-shadow: 5px 5px 0 #d92323;
+  transform: skewX(-16deg) rotate(-1.5deg);
 }
 
 .p5-date-num {
-  font-size: clamp(20px, 2.8vw, 28px);
+  font-size: clamp(17px, 2.2vw, 24px);
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #ffffff;
@@ -138,36 +146,207 @@
 }
 
 .p5-day-pill {
-  padding: 2px 7px;
+  padding: 2px 6px;
   background: #d92323;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
 }
 
 .p5-zone-ribbon {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 14px;
+  gap: 7px;
+  padding: 4px 12px;
   background: #ffffff;
   color: #0d0d0d;
   border: 2.5px solid #0d0d0d;
   box-shadow: 4px 4px 0 #0d0d0d;
   transform: skewX(-18deg);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.09em;
 }
 
 .p5-zone-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   Asymmetric 2-Column Mobile-Landscape-First Broadcast Grid
+   ============================================================ */
+.p5-hud-grid {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  align-items: stretch;
+  gap: clamp(14px, 2.6vw, 36px);
+  padding:
+    max(68px, calc(env(safe-area-inset-top) + 56px))
+    max(20px, calc(env(safe-area-inset-right) + 8px))
+    max(20px, calc(env(safe-area-inset-bottom) + 8px))
+    max(20px, calc(env(safe-area-inset-left) + 8px));
+  pointer-events: none;
+}
+
+.p5-stage.p5-hud-hidden .p5-hud-grid {
+  padding-top: max(36px, calc(env(safe-area-inset-top) + 28px));
+  padding-bottom: max(18px, calc(env(safe-area-inset-bottom) + 8px));
+}
+
+/* ============================================================
+   Left / Center Hero: Massive Skewed BPM Slab + Corner Crest
+   ============================================================ */
+.p5-hero-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.p5-emblem-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.6dvh, 14px);
+  max-width: 100%;
+  will-change: transform;
+}
+
+.p5-bpm-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.p5-mask-badge {
+  position: absolute;
+  top: -26px;
+  left: -22px;
+  width: clamp(66px, 6.8vw, 96px);
+  height: clamp(52px, 5.4vw, 76px);
+  transform: rotate(-14deg);
+  filter: drop-shadow(4px 4px 0 #0d0d0d);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.p5-bpm-slab {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: clamp(8px, 1.4vw, 14px);
+  padding: clamp(10px, 1.8dvh, 18px) clamp(20px, 3vw, 38px) clamp(10px, 1.8dvh, 18px)
+    clamp(18px, 2.6vw, 34px);
+  background: #0d0d0d;
+  border: 4px solid #ffffff;
+  box-shadow: 10px 10px 0 #d92323, -4px -4px 0 #0d0d0d;
+  transform: skewX(-18deg);
+  max-width: 100%;
+}
+
+.p5-bpm-digits-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.p5-bpm-digits,
+.p5-bpm-ghost-cyan,
+.p5-bpm-ghost-red {
+  font-size: clamp(96px, min(22vw, 48dvh), 240px);
+  font-size: clamp(96px, min(42cqw, 48dvh), 240px);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.88;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.p5-stage.p5-hud-hidden .p5-bpm-digits,
+.p5-stage.p5-hud-hidden .p5-bpm-ghost-cyan,
+.p5-stage.p5-hud-hidden .p5-bpm-ghost-red {
+  font-size: clamp(106px, min(25vw, 54dvh), 270px);
+  font-size: clamp(106px, min(44cqw, 54dvh), 270px);
+}
+
+.p5-bpm-digits {
+  position: relative;
+  display: block;
+  color: #ffffff;
+  text-shadow: 5px 5px 0 #0d0d0d;
+  z-index: 2;
+}
+
+.p5-bpm-ghost-cyan,
+.p5-bpm-ghost-red {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.p5-bpm-ghost-cyan {
+  color: #00f0ff;
+  mix-blend-mode: screen;
+}
+
+.p5-bpm-ghost-red {
+  color: #ff1428;
+  mix-blend-mode: screen;
+}
+
+.p5-bpm-unit-tag {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding-bottom: clamp(4px, 0.9dvh, 10px);
+  flex-shrink: 0;
+}
+
+.p5-bpm-unit {
+  padding: 2px 8px;
+  background: #f4f11c;
+  color: #0d0d0d;
+  border: 2px solid #0d0d0d;
+  font-size: clamp(13px, 1.8vw, 20px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+}
+
+.p5-delta-chip {
+  padding: 2px 7px;
+  background: #d92323;
+  color: #ffffff;
+  font-size: clamp(10px, 1.2vw, 13px);
+  font-weight: 900;
+  border: 1.5px solid #ffffff;
+  line-height: 1.1;
 }
 
 /* Ransom Note Text Tiles */
+.p5-callout-banner {
+  z-index: 3;
+  max-width: 100%;
+}
+
 .p5-ransom-line {
   display: inline-flex;
   flex-wrap: wrap;
@@ -190,170 +369,121 @@
 }
 
 .p5-ransom-space {
-  width: 10px;
+  width: 9px;
 }
 
-/* Centerpiece BPM Starburst Stage */
-.p5-center-stage {
-  position: relative;
-  z-index: 10;
-  width: 100%;
-  height: 100%;
+/* ============================================================
+   Right Panel: Real-Time P5 ECG Monitor + Party Status Dock
+   ============================================================ */
+.p5-right-col {
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  padding: 72px 18px 110px;
-  pointer-events: none;
+  gap: clamp(10px, 2dvh, 16px);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
 }
 
-.p5-stage.p5-is-mobile .p5-center-stage {
-  padding: 64px 12px 158px;
-}
-
-.p5-stage.p5-is-mobile.p5-hud-hidden .p5-center-stage {
-  padding: 46px 12px 110px;
-}
-
-.p5-emblem-wrap {
+/* Prominent Angled Persona 5 ECG Frame */
+.p5-ecg-frame {
   position: relative;
   display: flex;
   flex-direction: column;
+  height: clamp(200px, 35dvh, 360px);
+  min-height: 140px;
+  background: #08090d;
+  border: 3px solid #ffffff;
+  box-shadow: 8px 8px 0 #d92323, -3px -3px 0 #0d0d0d;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.p5-ecg-header {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  padding: 5px 10px;
+  background: #141419;
+  border-bottom: 2.5px solid #ffffff;
+  flex-shrink: 0;
 }
 
-.p5-mask-badge {
-  width: clamp(74px, 11vw, 114px);
-  height: clamp(62px, 9vw, 94px);
-  filter: drop-shadow(4px 4px 0 #0d0d0d);
-  margin-bottom: -14px;
-  z-index: 2;
-}
-
-.p5-bpm-slab {
-  position: relative;
+.p5-ecg-title-tab {
   display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: clamp(10px, 1.8vw, 18px) clamp(24px, 4vw, 42px);
-  background: #0d0d0d;
-  border: 4px solid #ffffff;
-  box-shadow: 10px 10px 0 #d92323, -4px -4px 0 #0d0d0d;
-  transform: skewX(-20deg);
-}
-
-.p5-bpm-digits-wrap {
-  position: relative;
-  display: inline-block;
-}
-
-.p5-bpm-digits {
-  position: relative;
-  display: block;
-  font-size: clamp(66px, 13vw, 132px);
-  font-weight: 900;
-  font-style: italic;
-  line-height: 0.92;
-  letter-spacing: -0.04em;
-  color: #ffffff;
-  text-shadow: 5px 5px 0 #0d0d0d;
-  font-variant-numeric: tabular-nums;
-  z-index: 2;
-}
-
-.p5-bpm-ghost-cyan,
-.p5-bpm-ghost-red {
-  position: absolute;
-  inset: 0;
-  font-size: clamp(66px, 13vw, 132px);
-  font-weight: 900;
-  font-style: italic;
-  line-height: 0.92;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.p5-bpm-ghost-cyan {
-  color: #00f0ff;
-  mix-blend-mode: screen;
-}
-
-.p5-bpm-ghost-red {
-  color: #ff1428;
-  mix-blend-mode: screen;
-}
-
-.p5-bpm-unit-tag {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
-
-.p5-bpm-unit {
-  padding: 2px 8px;
-  background: #f4f11c;
-  color: #0d0d0d;
-  border: 2px solid #0d0d0d;
-  font-size: clamp(14px, 2vw, 20px);
-  font-weight: 900;
-  letter-spacing: 0.08em;
-}
-
-.p5-delta-chip {
-  padding: 2px 7px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
   background: #d92323;
   color: #ffffff;
+  border: 1.5px solid #ffffff;
+  transform: skewX(-14deg);
   font-size: 11px;
   font-weight: 900;
-  border: 1.5px solid #ffffff;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
-.p5-callout-banner {
-  margin-top: 8px;
-  z-index: 3;
+.p5-ecg-live-dot {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  flex-shrink: 0;
 }
 
-/* Skewed Waveform Ribbon */
-.p5-wave-ribbon {
-  margin-top: 10px;
-  width: clamp(220px, 40vw, 390px);
-  height: 44px;
-  background: rgba(13, 13, 13, 0.92);
-  border: 2.5px solid #ffffff;
-  box-shadow: 5px 5px 0 #d92323;
-  transform: skewX(-20deg);
-  overflow: hidden;
-  display: flex;
+.p5-ecg-meta-strip {
+  display: inline-flex;
   align-items: center;
-  padding: 0 8px;
+  gap: 7px;
+  min-width: 0;
 }
 
-/* Bottom-Right Party HP / SP Status Panel */
-.p5-party-dock {
+.p5-ecg-rr-pill {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #f4f11c;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.p5-ecg-zone-pill {
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  border: 1.5px solid #0d0d0d;
+  transform: skewX(-14deg);
+  white-space: nowrap;
+}
+
+.p5-ecg-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 92px;
+  background: #06070a;
+  overflow: hidden;
+}
+
+.p5-ecg-canvas {
   position: absolute;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  z-index: 14;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Party HP / SP Status Dock */
+.p5-party-dock {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  max-width: calc(100vw - 24px);
-}
-
-.p5-stage.p5-is-mobile .p5-party-dock {
-  right: 10px;
-  left: 10px;
   align-items: stretch;
-  bottom: 78px;
-}
-
-.p5-stage.p5-is-mobile.p5-hud-hidden .p5-party-dock {
-  bottom: max(14px, env(safe-area-inset-bottom));
+  gap: 8px;
+  width: 100%;
+  flex-shrink: 0;
+  pointer-events: auto;
 }
 
 .p5-status-card {
@@ -361,54 +491,52 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px 10px 16px;
+  padding: 10px 14px;
   background: #0d0d0d;
   border: 3px solid #ffffff;
   box-shadow: 7px 7px 0 #d92323;
-  transform: skewX(-14deg);
-}
-
-.p5-stage.p5-is-mobile .p5-status-card {
-  padding: 8px 12px;
-  gap: 10px;
   transform: skewX(-10deg);
 }
 
 .p5-char-portrait {
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
+  padding: 4px;
   flex-shrink: 0;
   background: #d92323;
   border: 2.5px solid #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: skewX(14deg) rotate(-4deg);
+  transform: skewX(10deg) rotate(-3deg);
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
-.p5-stage.p5-is-mobile .p5-char-portrait {
-  width: 38px;
-  height: 38px;
-  transform: skewX(10deg) rotate(-3deg);
+.p5-char-portrait:hover {
+  transform: skewX(10deg) rotate(-3deg) scale(1.06);
+  background: #f4f11c;
+}
+
+.p5-mask-icon-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .p5-bars-col {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-width: 185px;
-  flex: 1;
-}
-
-.p5-stage.p5-is-mobile .p5-bars-col {
+  gap: 4px;
   min-width: 0;
+  flex: 1;
 }
 
 .p5-char-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .p5-char-name {
@@ -416,13 +544,17 @@
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #ffffff;
+  white-space: nowrap;
 }
 
 .p5-mini-stats {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 800;
   color: #f4f11c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .p5-bar-row {
@@ -432,21 +564,22 @@
 }
 
 .p5-bar-label {
-  width: 24px;
+  width: 22px;
   font-size: 11px;
   font-weight: 900;
   color: #ffffff;
   letter-spacing: 0.05em;
+  flex-shrink: 0;
 }
 
 .p5-bar-track {
   position: relative;
   flex: 1;
-  height: 11px;
+  height: 10px;
   background: #222222;
   border: 1.5px solid #ffffff;
   overflow: hidden;
-  clip-path: polygon(0 0, 100% 0, 95% 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%);
 }
 
 .p5-bar-fill {
@@ -455,7 +588,7 @@
 }
 
 .p5-bar-num {
-  min-width: 34px;
+  min-width: 30px;
   text-align: right;
   font-family: ui-monospace, Consolas, monospace;
   font-size: 11px;
@@ -467,36 +600,34 @@
 .p5-cmd-strip {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 
-.p5-stage.p5-is-mobile .p5-cmd-strip {
-  justify-content: flex-end;
-}
-
 .p5-cmd-btn {
-  padding: 6px 14px;
+  padding: 5px 13px;
   border: 2.5px solid #ffffff;
   background: #d92323;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   box-shadow: 4px 4px 0 #0d0d0d;
-  transform: skewX(-18deg);
+  transform: skewX(-16deg);
   cursor: pointer;
+  white-space: nowrap;
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
 .p5-cmd-btn:hover {
   background: #f4f11c;
   color: #0d0d0d;
-  transform: skewX(-18deg) translate(-2px, -2px);
+  transform: skewX(-16deg) translate(-2px, -2px);
 }
 
 .p5-cmd-btn:active {
-  transform: skewX(-18deg) scale(0.95);
+  transform: skewX(-16deg) scale(0.95);
 }
 
 .p5-cmd-btn-alt {
@@ -504,7 +635,378 @@
   color: #f4f11c;
 }
 
-/* Floating WEAK / 1 MORE Callout Stamp */
+/* ============================================================
+   MOBILE LANDSCAPE FIRST (Phones rotated horizontal, <= 540px height)
+   ============================================================ */
+@media (orientation: landscape) and (max-height: 540px) {
+  .p5-stage.p5-is-mobile:not(.p5-hud-hidden) .p5-top-badge {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+
+  .p5-stage:not(.p5-is-mobile):not(.p5-hud-hidden) .p5-top-badge {
+    top: max(54px, calc(env(safe-area-inset-top) + 46px));
+  }
+
+  .p5-stage.p5-hud-hidden .p5-top-badge {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+  }
+
+  .p5-date-card {
+    padding: 4px 10px 4px 9px;
+    gap: 6px;
+    border-width: 2.5px;
+    box-shadow: 4px 4px 0 #d92323;
+  }
+
+  .p5-date-num {
+    font-size: 15px;
+  }
+
+  .p5-day-pill {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .p5-zone-ribbon {
+    padding: 3px 9px;
+    gap: 5px;
+    font-size: 10px;
+    border-width: 2px;
+    box-shadow: 3px 3px 0 #0d0d0d;
+  }
+
+  .p5-zone-sep,
+  .p5-zone-sub {
+    display: none;
+  }
+
+  .p5-hud-grid {
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    gap: clamp(10px, 2.2vw, 24px);
+    padding:
+      max(42px, calc(env(safe-area-inset-top) + 38px))
+      max(14px, calc(env(safe-area-inset-right) + 6px))
+      max(10px, env(safe-area-inset-bottom))
+      max(14px, calc(env(safe-area-inset-left) + 6px));
+  }
+
+  .p5-stage.p5-hud-hidden .p5-hud-grid {
+    padding-top: max(36px, calc(env(safe-area-inset-top) + 30px));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  /* Reserve clean bottom-left clearance for mobile landscape floating bar */
+  .p5-stage.p5-is-mobile:not(.p5-hud-hidden) .p5-hero-col {
+    padding-bottom: 42px;
+  }
+
+  .p5-bg-starburst-svg {
+    width: clamp(230px, 46vw, 390px);
+    height: clamp(230px, 46vw, 390px);
+  }
+
+  .p5-emblem-wrap {
+    gap: 6px;
+  }
+
+  .p5-mask-badge {
+    width: 54px;
+    height: 42px;
+    top: -17px;
+    left: -14px;
+  }
+
+  .p5-bpm-slab {
+    padding: 7px 16px 7px 13px;
+    gap: 7px;
+    border-width: 3px;
+    box-shadow: 7px 7px 0 #d92323, -3px -3px 0 #0d0d0d;
+  }
+
+  .p5-bpm-digits,
+  .p5-bpm-ghost-cyan,
+  .p5-bpm-ghost-red {
+    font-size: clamp(88px, min(22vw, 46dvh), 200px);
+    font-size: clamp(88px, min(42cqw, 46dvh), 200px);
+  }
+
+  .p5-stage.p5-hud-hidden .p5-bpm-digits,
+  .p5-stage.p5-hud-hidden .p5-bpm-ghost-cyan,
+  .p5-stage.p5-hud-hidden .p5-bpm-ghost-red {
+    font-size: clamp(98px, min(25vw, 53dvh), 220px);
+    font-size: clamp(98px, min(45cqw, 53dvh), 220px);
+  }
+
+  .p5-bpm-unit-tag {
+    gap: 3px;
+    padding-bottom: 3px;
+  }
+
+  .p5-bpm-unit {
+    padding: 1px 6px;
+    font-size: 12px;
+  }
+
+  .p5-delta-chip {
+    padding: 1px 5px;
+    font-size: 10px;
+  }
+
+  .p5-callout-ransom {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+
+  .p5-callout-ransom .p5-ransom-char {
+    padding: 1px 4px;
+    border-width: 1.5px;
+    box-shadow: 1.5px 1.5px 0 #0d0d0d;
+  }
+
+  .p5-callout-ransom .p5-ransom-space {
+    width: 6px;
+  }
+
+  /* Right panel maximizes ECG height above compact status card */
+  .p5-right-col {
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .p5-ecg-frame {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 118px;
+    max-height: 235px;
+    border-width: 2.5px;
+    box-shadow: 6px 6px 0 #d92323, -2px -2px 0 #0d0d0d;
+  }
+
+  .p5-ecg-header {
+    padding: 3px 8px;
+    border-bottom-width: 2px;
+  }
+
+  .p5-ecg-title-tab {
+    padding: 1px 7px;
+    font-size: 10px;
+    gap: 5px;
+  }
+
+  .p5-ecg-rr-pill {
+    font-size: 10px;
+  }
+
+  .p5-ecg-zone-pill {
+    padding: 1px 6px;
+    font-size: 9px;
+  }
+
+  .p5-party-dock {
+    gap: 5px;
+  }
+
+  .p5-status-card {
+    padding: 6px 10px;
+    gap: 8px;
+    border-width: 2.5px;
+    box-shadow: 5px 5px 0 #d92323;
+    transform: skewX(-8deg);
+  }
+
+  .p5-char-portrait {
+    width: 34px;
+    height: 34px;
+    padding: 3px;
+    border-width: 2px;
+    transform: skewX(8deg) rotate(-3deg);
+  }
+
+  .p5-char-portrait:hover {
+    transform: skewX(8deg) rotate(-3deg) scale(1.06);
+  }
+
+  .p5-bars-col {
+    gap: 3px;
+  }
+
+  .p5-char-name {
+    font-size: 11.5px;
+  }
+
+  .p5-mini-stats {
+    font-size: 9.5px;
+  }
+
+  .p5-bar-label {
+    width: 20px;
+    font-size: 10px;
+  }
+
+  .p5-bar-track {
+    height: 8px;
+  }
+
+  .p5-bar-num {
+    min-width: 26px;
+    font-size: 10px;
+  }
+
+  .p5-cmd-strip {
+    gap: 6px;
+  }
+
+  .p5-cmd-btn {
+    padding: 3px 10px;
+    font-size: 10px;
+    border-width: 2px;
+    box-shadow: 3px 3px 0 #0d0d0d;
+  }
+
+  .p5-calling-card {
+    max-height: 86dvh;
+    padding: 14px 20px;
+    gap: 8px;
+  }
+
+  .p5-card-emblem {
+    width: 74px;
+    height: 58px;
+  }
+}
+
+/* Narrow mobile landscape (< 640px wide, e.g. 568x320) */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 639px) {
+  .p5-stage.p5-is-mobile:not(.p5-hud-hidden) .p5-right-col {
+    padding-bottom: 36px;
+  }
+}
+
+/* ============================================================
+   PORTRAIT LAYOUT (Phones & Tablets vertical)
+   ============================================================ */
+@media (orientation: portrait) {
+  .p5-stage.p5-is-mobile:not(.p5-hud-hidden) .p5-top-badge {
+    top: max(54px, calc(env(safe-area-inset-top) + 46px));
+    left: max(12px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+
+  .p5-stage.p5-hud-hidden .p5-top-badge {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+  }
+
+  .p5-date-card {
+    padding: 5px 11px;
+    gap: 6px;
+    box-shadow: 4px 4px 0 #d92323;
+  }
+
+  .p5-date-num {
+    font-size: 16px;
+  }
+
+  .p5-zone-ribbon {
+    padding: 3px 10px;
+    font-size: 10px;
+  }
+
+  .p5-hud-grid {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(10px, 2dvh, 18px);
+    padding:
+      max(98px, calc(env(safe-area-inset-top) + 92px))
+      max(14px, env(safe-area-inset-right))
+      max(78px, calc(env(safe-area-inset-bottom) + 70px))
+      max(14px, env(safe-area-inset-left));
+  }
+
+  .p5-stage.p5-hud-hidden .p5-hud-grid {
+    padding-top: max(58px, calc(env(safe-area-inset-top) + 52px));
+    padding-bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+  }
+
+  .p5-stage:not(.p5-is-mobile):not(.p5-hud-hidden) .p5-hud-grid {
+    padding-bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px));
+  }
+
+  .p5-hero-col {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+
+  .p5-bg-starburst-svg {
+    width: min(84vw, 440px);
+    height: min(84vw, 440px);
+  }
+
+  .p5-mask-badge {
+    width: clamp(54px, 14vw, 78px);
+    height: clamp(42px, 11vw, 62px);
+    top: -18px;
+    left: -14px;
+  }
+
+  .p5-bpm-slab {
+    padding: 9px 18px 9px 16px;
+    gap: 8px;
+    box-shadow: 8px 8px 0 #d92323, -3px -3px 0 #0d0d0d;
+  }
+
+  .p5-bpm-digits,
+  .p5-bpm-ghost-cyan,
+  .p5-bpm-ghost-red {
+    font-size: clamp(88px, 24vw, 152px);
+    font-size: clamp(88px, 27cqw, 152px);
+  }
+
+  .p5-stage.p5-hud-hidden .p5-bpm-digits,
+  .p5-stage.p5-hud-hidden .p5-bpm-ghost-cyan,
+  .p5-stage.p5-hud-hidden .p5-bpm-ghost-red {
+    font-size: clamp(98px, 27vw, 174px);
+    font-size: clamp(98px, 30cqw, 174px);
+  }
+
+  .p5-callout-ransom .p5-ransom-char {
+    padding: 1.5px 5px;
+  }
+
+  .p5-right-col {
+    width: 100%;
+    max-width: 520px;
+    height: auto;
+    flex: 0 1 auto;
+    gap: 10px;
+  }
+
+  .p5-ecg-frame {
+    height: clamp(128px, 23dvh, 224px);
+    min-height: 120px;
+    box-shadow: 6px 6px 0 #d92323, -2px -2px 0 #0d0d0d;
+  }
+
+  .p5-status-card {
+    padding: 8px 12px;
+    gap: 10px;
+    box-shadow: 6px 6px 0 #d92323;
+  }
+
+  .p5-char-portrait {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* ============================================================
+   Floating WEAK / 1 MORE Callout Stamp
+   ============================================================ */
 .p5-burst-stamp {
   position: fixed;
   z-index: 26;
@@ -532,7 +1034,9 @@
   }
 }
 
-/* Fullscreen Fun Action Overlays: All-Out Attack & Calling Card */
+/* ============================================================
+   Fullscreen Fun Action Overlays: All-Out Attack & Calling Card
+   ============================================================ */
 .p5-ult-overlay {
   position: absolute;
   inset: 0;
@@ -555,7 +1059,7 @@
   position: absolute;
   left: -15%;
   right: -15%;
-  height: clamp(130px, 24vh, 230px);
+  height: clamp(118px, 24dvh, 230px);
   background: #0d0d0d;
   border-top: 8px solid #ffffff;
   border-bottom: 8px solid #ffffff;
@@ -606,7 +1110,7 @@
 .p5-calling-card {
   position: relative;
   width: min(88vw, 480px);
-  padding: clamp(18px, 3.5vw, 30px) clamp(18px, 3vw, 28px);
+  padding: clamp(16px, 3vw, 28px) clamp(16px, 3vw, 28px);
   background: #d92323;
   border: 6px solid #0d0d0d;
   outline: 4px solid #ffffff;
@@ -614,9 +1118,14 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   text-align: center;
   animation: p5-card-slam 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.p5-card-emblem {
+  width: 108px;
+  height: 84px;
 }
 
 @keyframes p5-card-slam {
