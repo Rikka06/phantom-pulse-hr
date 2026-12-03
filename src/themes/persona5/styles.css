@@ -71,7 +71,7 @@
 .p5-bg-starburst-wrap {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -207,6 +207,7 @@
    ============================================================ */
 .p5-hero-col {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -222,7 +223,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(8px, 1.6dvh, 14px);
+  gap: clamp(16px, 2.4dvh, 24px);
   max-width: 100%;
   will-change: transform;
 }
@@ -237,8 +238,8 @@
 
 .p5-mask-badge {
   position: absolute;
-  top: -26px;
-  left: -22px;
+  top: -30px;
+  left: -24px;
   width: clamp(66px, 6.8vw, 96px);
   height: clamp(52px, 5.4vw, 76px);
   transform: rotate(-14deg);
@@ -251,7 +252,7 @@
   position: relative;
   display: inline-flex;
   align-items: flex-end;
-  gap: clamp(8px, 1.4vw, 14px);
+  gap: clamp(10px, 1.8vw, 18px);
   padding: clamp(10px, 1.8dvh, 18px) clamp(20px, 3vw, 38px) clamp(10px, 1.8dvh, 18px)
     clamp(18px, 2.6vw, 34px);
   background: #0d0d0d;
@@ -264,16 +265,17 @@
 .p5-bpm-digits-wrap {
   position: relative;
   display: inline-block;
+  padding-right: 0.06em;
 }
 
 .p5-bpm-digits,
 .p5-bpm-ghost-cyan,
 .p5-bpm-ghost-red {
   font-size: clamp(96px, min(22vw, 48dvh), 240px);
-  font-size: clamp(96px, min(42cqw, 48dvh), 240px);
+  font-size: clamp(96px, min(41cqw, 48dvh), 240px);
   font-weight: 900;
-  font-style: italic;
-  line-height: 0.88;
+  font-style: normal;
+  line-height: 0.9;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
@@ -282,7 +284,7 @@
 .p5-stage.p5-hud-hidden .p5-bpm-ghost-cyan,
 .p5-stage.p5-hud-hidden .p5-bpm-ghost-red {
   font-size: clamp(106px, min(25vw, 54dvh), 270px);
-  font-size: clamp(106px, min(44cqw, 54dvh), 270px);
+  font-size: clamp(106px, min(43cqw, 54dvh), 270px);
 }
 
 .p5-bpm-digits {
@@ -376,6 +378,8 @@
    Right Panel: Real-Time P5 ECG Monitor + Party Status Dock
    ============================================================ */
 .p5-right-col {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -709,19 +713,19 @@
   }
 
   .p5-emblem-wrap {
-    gap: 6px;
+    gap: 12px;
   }
 
   .p5-mask-badge {
     width: 54px;
     height: 42px;
-    top: -17px;
+    top: -20px;
     left: -14px;
   }
 
   .p5-bpm-slab {
     padding: 7px 16px 7px 13px;
-    gap: 7px;
+    gap: 10px;
     border-width: 3px;
     box-shadow: 7px 7px 0 #d92323, -3px -3px 0 #0d0d0d;
   }
@@ -730,14 +734,14 @@
   .p5-bpm-ghost-cyan,
   .p5-bpm-ghost-red {
     font-size: clamp(88px, min(22vw, 46dvh), 200px);
-    font-size: clamp(88px, min(42cqw, 46dvh), 200px);
+    font-size: clamp(88px, min(40cqw, 46dvh), 200px);
   }
 
   .p5-stage.p5-hud-hidden .p5-bpm-digits,
   .p5-stage.p5-hud-hidden .p5-bpm-ghost-cyan,
   .p5-stage.p5-hud-hidden .p5-bpm-ghost-red {
-    font-size: clamp(98px, min(25vw, 53dvh), 220px);
-    font-size: clamp(98px, min(45cqw, 53dvh), 220px);
+    font-size: clamp(96px, min(24vw, 53dvh), 220px);
+    font-size: clamp(96px, min(43cqw, 53dvh), 220px);
   }
 
   .p5-bpm-unit-tag {
@@ -942,21 +946,25 @@
     flex: 0 0 auto;
   }
 
+  .p5-emblem-wrap {
+    gap: 14px;
+  }
+
   .p5-bg-starburst-svg {
-    width: min(84vw, 440px);
-    height: min(84vw, 440px);
+    width: min(68vw, 310px);
+    height: min(68vw, 310px);
   }
 
   .p5-mask-badge {
     width: clamp(54px, 14vw, 78px);
     height: clamp(42px, 11vw, 62px);
-    top: -18px;
+    top: -21px;
     left: -14px;
   }
 
   .p5-bpm-slab {
     padding: 9px 18px 9px 16px;
-    gap: 8px;
+    gap: 10px;
     box-shadow: 8px 8px 0 #d92323, -3px -3px 0 #0d0d0d;
   }
 
