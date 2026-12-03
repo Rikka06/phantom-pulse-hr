@@ -111,6 +111,15 @@
 
         <!-- 右侧：相机控制按钮组 -->
         <div class="flex items-center gap-2">
+            <!-- 全屏切换 -->
+            <button id="btnFullscreen" title="全屏显示" class="p-2.5 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-white/15 backdrop-blur-md transition active:scale-95">
+                <svg id="iconFullscreenEnter" class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                </svg>
+                <svg id="iconFullscreenExit" class="hidden w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4H4m0 0l5 5M15 9V4h5m0 0l-5 5M9 15v5H4m0 0l5-5m6 5v-5h5m0 0l-5-5"/>
+                </svg>
+            </button>
             <!-- 切换前后摄像头 -->
             <button id="btnSwitchCam" title="切换摄像头" class="p-2.5 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-white/15 backdrop-blur-md transition active:scale-95">
                 <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -255,19 +264,19 @@
                 <div class="grid grid-cols-3 gap-2" id="styleSelector">
                     <button data-style="card" class="style-btn py-2.5 px-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition">
                         运动卡片
-                    </button>
-                    <button data-style="hud" class="style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition">
+            <!-- 2. 水印风格 -->
+            <section class="space-y-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">水印风格</h3>
+                <div class="grid grid-cols-3 gap-2" id="styleSelector">
+                    <button data-style="hud" class="style-btn py-2.5 px-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition">
                         极简透明
                     </button>
-                    <button data-style="cyber" class="style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition">
-                        赛博霓虹
+                    <button data-style="card" class="style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition">
+                        半透明卡片
                     </button>
-                </div>
-
-                <!-- 自定义文案 -->
-                <div class="pt-1">
-                    <label class="block text-xs text-zinc-400 mb-1.5">自定义水印标签 / 运动项目</label>
-                    <input id="inputCustomTag" type="text" maxlength="24" value="户外有氧跑 · 5KM" placeholder="输入自定义文案..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/15 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-rose-500 transition">
+                    <button data-style="cyber" class="style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition">
+                        霓虹发光
+                    </button>
                 </div>
             </section>
 
@@ -297,9 +306,9 @@
                     <div>
                         <div class="flex justify-between text-xs mb-1.5">
                             <span class="text-zinc-300">水印缩放比例</span>
-                            <span id="scaleVal" class="text-zinc-400 font-mono">100%</span>
+                            <span id="scaleVal" class="text-zinc-400 font-mono">120%</span>
                         </div>
-                        <input id="sliderScale" type="range" min="65" max="140" value="100" class="w-full">
+                        <input id="sliderScale" type="range" min="70" max="200" value="120" class="w-full">
                     </div>
                 </div>
             </section>
@@ -362,6 +371,9 @@
             const btnBluetooth = document.getElementById('btnBluetooth');
             const bleDot = document.getElementById('bleDot');
             const bleText = document.getElementById('bleText');
+            const btnFullscreen = document.getElementById('btnFullscreen');
+            const iconFullscreenEnter = document.getElementById('iconFullscreenEnter');
+            const iconFullscreenExit = document.getElementById('iconFullscreenExit');
             const btnSwitchCam = document.getElementById('btnSwitchCam');
             const btnMirror = document.getElementById('btnMirror');
             const btnSettings = document.getElementById('btnSettings');
@@ -386,7 +398,6 @@
             const sliderSimBpm = document.getElementById('sliderSimBpm');
             const simBpmVal = document.getElementById('simBpmVal');
             const toggleFluctuate = document.getElementById('toggleFluctuate');
-            const inputCustomTag = document.getElementById('inputCustomTag');
             const sliderOpacity = document.getElementById('sliderOpacity');
             const opacityVal = document.getElementById('opacityVal');
             const sliderScale = document.getElementById('sliderScale');
@@ -425,16 +436,13 @@
 
                 // 动画与波形状态
                 beatPhase: 0,       // 0 ~ 1 心跳周期相位
-                hrHistory: Array(60).fill(132), // 心率趋势波形缓冲
-                lastHistoryPush: 0,
                 demoTime: 0,
 
                 // 水印配置
-                style: 'card',      // 'card' | 'hud' | 'cyber'
+                style: 'hud',       // 'hud' | 'card' | 'cyber'
                 position: 'bl',     // 'tl' | 'tr' | 'bl' | 'br'
                 opacity: 0.92,
-                scale: 1.0,
-                customTag: '户外有氧跑 · 5KM',
+                scale: 1.2,
 
                 // 录像状态
                 isRecording: false,
@@ -498,15 +506,14 @@
                 if (bpm < 90)  return { name: '静息', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.22)' };
                 if (bpm < 115) return { name: '热身', color: '#4ade80', bg: 'rgba(74, 222, 128, 0.22)' };
                 if (bpm < 138) return { name: '燃脂', color: '#facc15', bg: 'rgba(250, 204, 21, 0.22)' };
-                if (bpm < 158) return { name: '有氧', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.22)' };
-                if (bpm < 175) return { name: '无氧', color: '#f43f5e', bg: 'rgba(244, 63, 94, 0.25)' };
-                return               { name: '极限', color: '#e879f9', bg: 'rgba(232, 121, 249, 0.25)' };
-            }
-
-            /** 格式化日期时间 YYYY-MM-DD HH:mm:ss */
-            function formatDateTime(date) {
-                const pad = n => String(n).padStart(2, '0');
-                return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+            /** 根据当前 BPM 计算心率区间主题色 */
+            function getHeartRateZone(bpm) {
+                if (bpm < 90)  return { color: '#38bdf8' };
+                if (bpm < 115) return { color: '#4ade80' };
+                if (bpm < 138) return { color: '#facc15' };
+                if (bpm < 158) return { color: '#fb923c' };
+                if (bpm < 175) return { color: '#f43f5e' };
+                return               { color: '#e879f9' };
             }
 
             // ================= 摄像头管理 =================
@@ -522,8 +529,9 @@
                     state.stream = null;
                 }
 
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    showFallback('当前浏览器环境不支持调用摄像头（请确保使用 HTTPS 或 localhost 访问）。');
+                // 检测非安全上下文（如手机直接通过 content:// 或 file:// 打开本地 HTML）
+                if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showFallback('当前为本地文件协议（如 content:// 或 file://），浏览器出于安全策略已禁用摄像头。请通过本地 HTTP 服务（http://localhost）或 HTTPS 网址打开，或先使用模拟演示背景。');
                     return;
                 }
 
@@ -836,89 +844,97 @@
                 else if (p > 0.22 && p < 0.36) pulse = 1.0 + 0.12 * Math.sin(((p - 0.22) / 0.14) * Math.PI);
 
                 const heartSize = 26 * sc * pulse;
+            /** 核心：在 Canvas 上绘制极简纯数字心率水印（仅跳动红心 + 大号数字） */
+            function drawWatermark(w, h) {
+                const zone = getHeartRateZone(state.bpm);
+                // 基准缩放：以 720p 短边为参考，默认尺寸更大更醒目
+                const baseUnit = Math.min(w, h) / 720;
+                const sc = baseUnit * state.scale;
+
+                const bpmStr = String(state.bpm);
+                const fontSize = Math.round(92 * sc);
+                ctx.save();
+                ctx.font = `900 ${fontSize}px Inter, sans-serif`;
+                const textWidth = ctx.measureText(bpmStr).width;
+
+                const padX = 24 * sc;
+                const padY = 18 * sc;
+                const heartBaseSize = 52 * sc;
+                const gap = 18 * sc;
+
+                // 根据数字位数动态计算紧凑容器宽高
+                const boxW = padX * 2 + heartBaseSize + gap + textWidth;
+                const boxH = padY * 2 + fontSize * 0.88;
+                const margin = 30 * sc;
+
+                // 计算四角坐标
+                let x = margin;
+                let y = h - boxH - margin;
+                if (state.position === 'tl') { x = margin; y = margin; }
+                else if (state.position === 'tr') { x = w - boxW - margin; y = margin; }
+                else if (state.position === 'br') { x = w - boxW - margin; y = h - boxH - margin; }
+
+                ctx.globalAlpha = state.opacity;
+
+                // --- 1. 绘制水印背景容器（3 种风格） ---
+                if (state.style === 'card') {
+                    // 半透明磨砂卡片
+                    roundRectPath(ctx, x, y, boxW, boxH, 24 * sc);
+                    const bgGrad = ctx.createLinearGradient(x, y, x + boxW, y + boxH);
+                    bgGrad.addColorStop(0, 'rgba(15, 15, 20, 0.72)');
+                    bgGrad.addColorStop(1, 'rgba(28, 28, 36, 0.58)');
+                    ctx.fillStyle = bgGrad;
+                    ctx.fill();
+                    ctx.lineWidth = 1.5 * sc;
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+                    ctx.stroke();
+                } else if (state.style === 'cyber') {
+                    // 霓虹发光边框卡片
+                    roundRectPath(ctx, x, y, boxW, boxH, 18 * sc);
+                    ctx.fillStyle = 'rgba(8, 10, 20, 0.78)';
+                    ctx.fill();
+                    ctx.lineWidth = 2.5 * sc;
+                    ctx.strokeStyle = zone.color;
+                    ctx.shadowColor = zone.color;
+                    ctx.shadowBlur = 18 * sc;
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                } else {
+                    // 极简透明（纯投影，无背景框）
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+                    ctx.shadowBlur = 14 * sc;
+                    ctx.shadowOffsetY = 3 * sc;
+                }
+
+                // --- 2. 绘制动态跳动红心 ---
+                const p = state.beatPhase;
+                let pulse = 1.0;
+                if (p < 0.15) pulse = 1.0 + 0.24 * Math.sin((p / 0.15) * Math.PI);
+                else if (p > 0.22 && p < 0.36) pulse = 1.0 + 0.12 * Math.sin(((p - 0.22) / 0.14) * Math.PI);
+
+                const heartSize = heartBaseSize * pulse;
+                const heartCenterX = x + padX + heartBaseSize / 2;
+                const heartTopY = y + (boxH - heartSize) / 2;
+
                 drawHeart(
                     ctx,
-                    x + padX + 16 * sc,
-                    y + 52 * sc + (26 * sc - heartSize) / 2,
+                    heartCenterX,
+                    heartTopY,
                     heartSize,
                     state.style === 'cyber' ? zone.color : '#f43f5e',
                     true
                 );
 
-                // 核心 BPM 数字
+                // --- 3. 绘制超大号纯数字心率 ---
                 ctx.textAlign = 'left';
-                ctx.font = `900 ${48 * sc}px Inter, sans-serif`;
+                ctx.textBaseline = 'middle';
+                ctx.font = `900 ${fontSize}px Inter, sans-serif`;
                 ctx.fillStyle = '#ffffff';
-                const bpmStr = String(state.bpm);
-                ctx.fillText(bpmStr, x + padX + 42 * sc, y + 86 * sc);
-
-                const bpmWidth = ctx.measureText(bpmStr).width;
-                ctx.font = `700 ${13 * sc}px Inter, sans-serif`;
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-                ctx.fillText('BPM', x + padX + 46 * sc + bpmWidth, y + 84 * sc);
-
-                // 实时心率趋势波形图（右侧）
-                const waveX = x + boxW - padX - 118 * sc;
-                const waveY = y + 48 * sc;
-                const waveW = 118 * sc;
-                const waveH = 40 * sc;
-
-                ctx.save();
-                ctx.beginPath();
-                const hist = state.hrHistory;
-                const minHr = Math.min(...hist, state.bpm - 15);
-                const maxHr = Math.max(...hist, state.bpm + 15);
-                const range = Math.max(20, maxHr - minHr);
-
-                for (let i = 0; i < hist.length; i++) {
-                    const px = waveX + (i / (hist.length - 1)) * waveW;
-                    const norm = (hist[i] - minHr) / range;
-                    const py = waveY + waveH - norm * waveH;
-                    if (i === 0) ctx.moveTo(px, py);
-                    else ctx.lineTo(px, py);
-                }
-                ctx.strokeStyle = zone.color;
-                ctx.lineWidth = 2.2 * sc;
-                ctx.lineCap = 'round';
-                ctx.lineJoin = 'round';
                 if (state.style === 'cyber') {
                     ctx.shadowColor = zone.color;
-                    ctx.shadowBlur = 8 * sc;
+                    ctx.shadowBlur = 16 * sc;
                 }
-                ctx.stroke();
-
-                // 波形末端亮点
-                const lastNorm = (hist[hist.length - 1] - minHr) / range;
-                const endY = waveY + waveH - lastNorm * waveH;
-                ctx.beginPath();
-                ctx.arc(waveX + waveW, endY, 3.2 * sc, 0, Math.PI * 2);
-                ctx.fillStyle = '#ffffff';
-                ctx.fill();
-                ctx.restore();
-
-                // --- 4. 底部行：分隔线 + 自定义标签 + 实时日期时间 ---
-                const footY = y + boxH - 18 * sc;
-                if (state.style !== 'hud') {
-                    ctx.beginPath();
-                    ctx.moveTo(x + padX, footY - 22 * sc);
-                    ctx.lineTo(x + boxW - padX, footY - 22 * sc);
-                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-                    ctx.lineWidth = 1 * sc;
-                    ctx.stroke();
-                }
-
-                // 自定义文案（左）
-                ctx.font = `600 ${12 * sc}px Inter, sans-serif`;
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-                ctx.textAlign = 'left';
-                const tagText = state.customTag.trim() || '心率运动记录';
-                ctx.fillText(tagText, x + padX, footY);
-
-                // 实时时间（右）
-                ctx.font = `500 ${11 * sc}px Inter, monospace`;
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-                ctx.textAlign = 'right';
-                ctx.fillText(formatDateTime(new Date()), x + boxW - padX, footY);
+                ctx.fillText(bpmStr, x + padX + heartBaseSize + gap, y + boxH / 2 + 3 * sc);
 
                 ctx.restore();
             }
@@ -932,14 +948,6 @@
 
                 // 推进心跳相位（真实同步 BPM 频率）
                 state.beatPhase = (state.beatPhase + (state.bpm / 60) * dt) % 1;
-
-                // 每 250ms 推进一次波形数据，并在心跳瞬间加入轻微心电尖峰
-                if (now - state.lastHistoryPush > 220) {
-                    state.lastHistoryPush = now;
-                    const spike = state.beatPhase < 0.2 ? 4 : (state.beatPhase < 0.35 ? -2 : 0);
-                    state.hrHistory.push(state.bpm + spike);
-                    if (state.hrHistory.length > 50) state.hrHistory.shift();
-                }
 
                 const w = canvas.width;
                 const h = canvas.height;
@@ -1135,6 +1143,39 @@
 
             // ================= 事件绑定 =================
 
+            // 全屏切换逻辑
+            function updateFullscreenUI() {
+                const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+                if (isFs) {
+                    iconFullscreenEnter.classList.add('hidden');
+                    iconFullscreenExit.classList.remove('hidden');
+                } else {
+                    iconFullscreenEnter.classList.remove('hidden');
+                    iconFullscreenExit.classList.add('hidden');
+                }
+            }
+
+            async function toggleFullscreen() {
+                try {
+                    const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+                    if (!isFs) {
+                        const docEl = document.documentElement;
+                        if (docEl.requestFullscreen) await docEl.requestFullscreen();
+                        else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
+                    } else {
+                        if (document.exitFullscreen) await document.exitFullscreen();
+                        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                    }
+                } catch (err) {
+                    console.warn('全屏切换受限:', err);
+                    showToast('当前浏览器环境不支持全屏或已被限制', 'warn');
+                }
+            }
+
+            btnFullscreen.addEventListener('click', toggleFullscreen);
+            document.addEventListener('fullscreenchange', updateFullscreenUI);
+            document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+
             // 蓝牙连接按钮（顶部栏 & 设置面板）
             btnBluetooth.addEventListener('click', connectBluetoothHR);
             btnBlePanel.addEventListener('click', connectBluetoothHR);
@@ -1196,9 +1237,6 @@
             });
 
             // 自定义文案、透明度、缩放
-            inputCustomTag.addEventListener('input', (e) => {
-                state.customTag = e.target.value;
-            });
             sliderOpacity.addEventListener('input', (e) => {
                 const val = parseInt(e.target.value, 10);
                 state.opacity = val / 100;
