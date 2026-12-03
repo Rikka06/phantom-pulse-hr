@@ -1,343 +1,1119 @@
 <!DOCTYPE html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>心率广播相机 · HR Broadcast Cam</title>
-    <!-- 引入 Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 引入 Inter 字体 -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
     <style>
-        /* 基础重置与暗色专业相机质感 */
-        body {
-            background-color: #09090b;
-            color: #f4f4f5;
-            overflow: hidden;
-            touch-action: manipulation;
-            user-select: none;
-            -webkit-user-select: none;
+        /* ================= 基础重置与主题变量 ================= */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
         }
 
-        /* 自定义滑块样式 */
+        :root {
+            --bg-dark: #09090b;
+            --panel-bg: rgba(15, 15, 18, 0.96);
+            --surface: rgba(24, 24, 27, 0.88);
+            --surface-hover: rgba(39, 39, 42, 0.95);
+            --border: rgba(255, 255, 255, 0.14);
+            --text-main: #f4f4f5;
+            --text-muted: #a1a1aa;
+            --accent: #f43f5e;
+            --accent-hover: #fb7185;
+            --blue: #2563eb;
+            --emerald: #34d399;
+            --amber: #fbbf24;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* ================= 底层画布与视频（z-index: 1, 绝不拦截点击） ================= */
+        .stage {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        #cameraVideo {
+            display: none;
+            pointer-events: none;
+        }
+
+        #previewCanvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* ================= 拍照闪光遮罩（永远不拦截点击） ================= */
+        #flashOverlay {
+            position: fixed;
+            inset: 0;
+            background: #ffffff;
+            opacity: 0;
+            z-index: 50;
+            pointer-events: none;
+        }
+
+        @keyframes flashAnim {
+            0% { opacity: 0.85; }
+            100% { opacity: 0; }
+        }
+
+        .flash-active {
+            animation: flashAnim 0.32s ease-out forwards;
+        }
+
+        /* ================= 全局 Toast 提示 ================= */
+        #toastContainer {
+            position: fixed;
+            top: 68px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 80;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: 90%;
+            max-width: 360px;
+            pointer-events: none;
+        }
+
+        .toast-item {
+            padding: 10px 16px;
+            border-radius: 16px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #fff;
+            background: rgba(24, 24, 27, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            opacity: 0;
+            transform: translateY(-6px);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .toast-item.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .toast-success { background: rgba(5, 150, 105, 0.94); border-color: rgba(52, 211, 153, 0.4); }
+        .toast-warn    { background: rgba(217, 119, 6, 0.94); border-color: rgba(251, 191, 36, 0.4); }
+        .toast-error   { background: rgba(225, 29, 72, 0.94); border-color: rgba(251, 113, 133, 0.4); }
+
+        /* ================= 顶部工具栏（容器透传，按钮可点） ================= */
+        .top-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            padding: 12px 12px 20px;
+            background: linear-gradient(to bottom, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.35) 65%, transparent);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .top-bar button,
+        .bottom-bar button {
+            pointer-events: auto;
+            cursor: pointer;
+            touch-action: manipulation;
+            font-family: inherit;
+            outline: none;
+            border: none;
+        }
+
+        .ble-pill {
+            min-width: 0;
+            max-width: 52%;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: var(--surface);
+            border: 1px solid var(--border) !important;
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 500;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+
+        .ble-pill:active { transform: scale(0.95); }
+
+        .ble-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: var(--amber);
+            box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+        }
+
+        .ble-dot.connected {
+            background: var(--emerald);
+            box-shadow: 0 0 8px rgba(52, 211, 153, 0.9);
+        }
+
+        .ble-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .rec-indicator {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(220, 38, 38, 0.92);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            flex-shrink: 0;
+            pointer-events: none;
+        }
+
+        .rec-indicator.active {
+            display: inline-flex;
+        }
+
+        .rec-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #fff;
+            animation: pulseRed 1.2s infinite ease-in-out;
+        }
+
+        @keyframes pulseRed {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.35; transform: scale(0.85); }
+        }
+
+        .top-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            pointer-events: none;
+        }
+
+        .icon-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: var(--surface);
+            border: 1px solid var(--border) !important;
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+
+        .icon-btn:active { transform: scale(0.92); }
+        .icon-btn:hover { background: var(--surface-hover); }
+
+        .icon-btn.accent {
+            background: rgba(225, 29, 72, 0.92);
+            border-color: rgba(251, 113, 133, 0.38) !important;
+            box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35);
+        }
+
+        .icon-btn svg {
+            width: 19px;
+            height: 19px;
+            display: block;
+            pointer-events: none;
+        }
+
+        /* ================= 底部快门控制栏（容器透传，按钮可点） ================= */
+        .bottom-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            padding: 28px 24px 24px;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.45) 60%, transparent);
+            pointer-events: none;
+        }
+
+        .bottom-inner {
+            max-width: 420px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .side-slot {
+            width: 64px;
+            display: flex;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .side-slot.right {
+            justify-content: flex-end;
+        }
+
+        .thumb-btn {
+            display: none;
+            width: 48px;
+            height: 48px;
+            padding: 0;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.45) !important;
+            background: #18181b;
+            position: relative;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+            transition: transform 0.12s ease;
+        }
+
+        .thumb-btn.visible { display: block; }
+        .thumb-btn:active { transform: scale(0.92); }
+
+        .thumb-btn img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            pointer-events: none;
+        }
+
+        .thumb-badge {
+            display: none;
+            position: absolute;
+            right: 2px;
+            bottom: 2px;
+            background: #dc2626;
+            color: #fff;
+            font-size: 9px;
+            font-weight: 700;
+            padding: 1px 4px;
+            border-radius: 4px;
+            pointer-events: none;
+        }
+
+        .thumb-badge.visible { display: inline-block; }
+
+        .thumb-placeholder {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(24, 24, 27, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #52525b;
+            pointer-events: none;
+        }
+
+        .shutter-btn {
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            border: 4px solid #ffffff !important;
+            background: transparent;
+            padding: 5px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            transition: transform 0.12s ease;
+        }
+
+        .shutter-btn:active { transform: scale(0.9); }
+
+        .shutter-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #ffffff;
+            display: block;
+            pointer-events: none;
+        }
+
+        .record-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.65) !important;
+            background: rgba(24, 24, 27, 0.72);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: transform 0.12s ease;
+        }
+
+        .record-btn:active { transform: scale(0.92); }
+
+        .record-inner {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ef4444;
+            transition: all 0.2s ease;
+            pointer-events: none;
+        }
+
+        .record-btn.recording .record-inner {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        /* ================= 摄像头错误/降级提示层 ================= */
+        #fallbackOverlay {
+            display: none;
+            pointer-events: none;
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            background: rgba(9, 9, 11, 0.92);
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+        }
+
+        #fallbackOverlay.visible {
+            display: flex;
+            pointer-events: auto;
+        }
+
+        .fallback-icon {
+            width: 64px;
+            height: 64px;
+            border-radius: 18px;
+            background: #18181b;
+            border: 1px solid #27272a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent);
+            margin-bottom: 16px;
+        }
+
+        .fallback-title {
+            margin: 0 0 8px;
+            font-size: 20px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .fallback-desc {
+            margin: 0 0 24px;
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-muted);
+            max-width: 360px;
+        }
+
+        .fallback-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .btn-primary, .btn-secondary {
+            padding: 11px 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: manipulation;
+            transition: transform 0.12s ease, opacity 0.15s ease;
+            font-family: inherit;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn-primary:active, .btn-secondary:active { transform: scale(0.95); }
+        .btn-primary { background: #e11d48; color: #fff; box-shadow: 0 6px 18px rgba(225, 29, 72, 0.35); }
+        .btn-secondary { background: #27272a; color: #f4f4f5; }
+
+        /* ================= 设置抽屉与遮罩（关闭时彻底隐藏且不拦截点击） ================= */
+        #settingsBackdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 58;
+            background: rgba(0, 0, 0, 0.55);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.25s ease, visibility 0.25s ease;
+        }
+
+        #settingsBackdrop.open {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        #settingsPanel {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 100%;
+            max-width: 360px;
+            z-index: 60;
+            background: var(--panel-bg);
+            border-left: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            display: flex;
+            flex-direction: column;
+            transform: translateX(100%);
+            visibility: hidden;
+            pointer-events: none;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
+            box-shadow: -12px 0 32px rgba(0, 0, 0, 0.55);
+        }
+
+        #settingsPanel.open {
+            transform: translateX(0);
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 16px;
+            font-weight: 700;
+            color: #fff;
+            margin: 0;
+        }
+
+        .panel-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        .section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .section-label {
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .badge {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-weight: 600;
+            background: rgba(251, 191, 36, 0.18);
+            color: #fcd34d;
+        }
+
+        .badge.live {
+            background: rgba(52, 211, 153, 0.18);
+            color: #6ee7b7;
+        }
+
+        .card-box {
+            padding: 14px;
+            border-radius: 16px;
+            background: rgba(24, 24, 27, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .ble-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .ble-info {
+            min-width: 0;
+        }
+
+        .ble-info-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .ble-info-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 2px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .btn-ble {
+            flex-shrink: 0;
+            padding: 7px 12px;
+            border-radius: 10px;
+            border: none;
+            background: var(--blue);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: manipulation;
+        }
+
+        .btn-ble.connected {
+            background: #3f3f46;
+        }
+
+        .slider-row {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .slider-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #e4e4e7;
+        }
+
+        .slider-val {
+            font-weight: 700;
+            color: var(--accent-hover);
+            font-variant-numeric: tabular-nums;
+        }
+
         input[type="range"] {
             -webkit-appearance: none;
             appearance: none;
-            background: rgba(255, 255, 255, 0.15);
+            width: 100%;
             height: 6px;
             border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
             outline: none;
+            cursor: pointer;
+            pointer-events: auto;
         }
+
         input[type="range"]::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
             width: 18px;
             height: 18px;
             border-radius: 50%;
-            background: #f43f5e;
+            background: var(--accent);
+            border: 2px solid #fff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
             cursor: pointer;
-            border: 2px solid #ffffff;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-            transition: transform 0.1s;
-        }
-        input[type="range"]::-webkit-slider-thumb:active {
-            transform: scale(1.15);
         }
 
-        /* 闪光灯动画 */
-        @keyframes flashAnim {
-            0% { opacity: 0.9; }
-            100% { opacity: 0; }
-        }
-        .flash-active {
-            animation: flashAnim 0.35s ease-out forwards;
-        }
-
-        /* 录像红点呼吸动画 */
-        @keyframes pulseRed {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.4; transform: scale(0.85); }
-        }
-        .rec-dot {
-            animation: pulseRed 1.2s infinite ease-in-out;
+        .switch-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-muted);
+            padding-top: 4px;
         }
 
-        /* 隐藏滚动条但保留滚动功能 */
-        .no-scrollbar::-webkit-scrollbar {
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 38px;
+            height: 22px;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .switch-slider {
+            position: absolute;
+            inset: 0;
+            background: #3f3f46;
+            border-radius: 999px;
+            transition: background 0.2s ease;
+        }
+
+        .switch-slider::before {
+            content: "";
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            left: 3px;
+            top: 3px;
+            border-radius: 50%;
+            background: #fff;
+            transition: transform 0.2s ease;
+        }
+
+        .switch input:checked + .switch-slider {
+            background: var(--accent);
+        }
+
+        .switch input:checked + .switch-slider::before {
+            transform: translateX(16px);
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .opt-btn {
+            padding: 10px 6px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: #18181b;
+            color: #d4d4d8;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: manipulation;
+            transition: all 0.15s ease;
+            font-family: inherit;
+        }
+
+        .opt-btn.active {
+            border-color: var(--accent);
+            background: rgba(244, 63, 94, 0.2);
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .full-btn {
+            width: 100%;
+            padding: 11px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: #18181b;
+            color: #d4d4d8;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: manipulation;
+            font-family: inherit;
+        }
+
+        /* ================= 媒体预览弹窗（关闭时彻底隐藏） ================= */
+        #previewModal {
             display: none;
+            pointer-events: none;
+            position: fixed;
+            inset: 0;
+            z-index: 70;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
         }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
+
+        #previewModal.open {
+            display: flex;
+            pointer-events: auto;
         }
+
+        .modal-card {
+            width: 100%;
+            max-width: 640px;
+            max-height: 90vh;
+            background: #18181b;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 22px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+        }
+
+        .modal-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .modal-body {
+            flex: 1;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            overflow: hidden;
+        }
+
+        #modalImg, #modalVideo {
+            display: none;
+            max-width: 100%;
+            max-height: 62vh;
+            border-radius: 10px;
+            object-fit: contain;
+        }
+
+        #modalImg.visible, #modalVideo.visible {
+            display: block;
+        }
+
+        .modal-footer {
+            padding: 14px 18px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .close-x {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: none;
+            background: transparent;
+            color: #a1a1aa;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: manipulation;
+        }
+
+        .close-x:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
     </style>
 </head>
-<body class="h-screen w-screen flex flex-col relative bg-zinc-950">
+<body>
 
-    <!-- 拍照闪光灯遮罩 -->
-    <div id="flashOverlay" class="pointer-events-none fixed inset-0 bg-white opacity-0 z-50"></div>
+    <!-- 底层取景画布与隐藏视频流（z-index: 1, pointer-events: none） -->
+    <div class="stage">
+        <video id="cameraVideo" autoplay playsinline muted></video>
+        <canvas id="previewCanvas"></canvas>
+    </div>
+
+    <!-- 拍照闪光遮罩（永远 pointer-events: none） -->
+    <div id="flashOverlay"></div>
 
     <!-- 全局 Toast 提示容器 -->
-    <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-sm"></div>
+    <div id="toastContainer"></div>
 
-    <!-- 顶部状态栏（针对 360px 窄屏优化，杜绝右侧按钮溢出） -->
-    <header class="fixed top-0 left-0 right-0 z-30 bg-gradient-to-b from-black/85 via-black/45 to-transparent px-2.5 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-1.5">
-        <!-- 左侧：蓝牙心率连接状态（允许弹性收缩与文本截断） -->
-        <button id="btnBluetooth" type="button" class="min-w-0 flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-zinc-900/85 hover:bg-zinc-800/90 border border-white/15 backdrop-blur-md transition active:scale-95 text-[11px] sm:text-xs font-medium">
-            <span id="bleDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0 shadow-[0_0_8px_rgba(251,191,36,0.8)]"></span>
-            <svg class="w-3.5 h-3.5 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/>
+    <!-- 顶部状态与工具栏 -->
+    <header class="top-bar">
+        <button id="btnBluetooth" type="button" class="ble-pill" title="连接蓝牙心率设备">
+            <span id="bleDot" class="ble-dot"></span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;pointer-events:none;">
+                <path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/>
             </svg>
-            <span id="bleText" class="truncate">模拟心率 · 点击连蓝牙</span>
+            <span id="bleText" class="ble-text">模拟心率 · 连蓝牙</span>
         </button>
 
-        <!-- 录像计时器（录像时显示） -->
-        <div id="recIndicator" class="hidden shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/90 text-white text-[11px] font-bold tracking-wider shadow-lg backdrop-blur-md">
-            <span class="w-2 h-2 rounded-full bg-white rec-dot"></span>
+        <div id="recIndicator" class="rec-indicator">
+            <span class="rec-dot"></span>
             <span id="recTimer">00:00</span>
         </div>
 
-        <!-- 右侧：相机控制按钮组（固定不收缩，窄屏下紧凑排布） -->
-        <div class="flex items-center gap-1.5 shrink-0">
-            <!-- 全屏切换 -->
-            <button id="btnFullscreen" type="button" title="全屏显示" class="p-2 sm:p-2.5 rounded-full bg-zinc-900/85 hover:bg-zinc-800 border border-white/15 backdrop-blur-md transition active:scale-95">
-                <svg id="iconFullscreenEnter" class="w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
-                </svg>
-                <svg id="iconFullscreenExit" class="hidden w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4H4m0 0l5 5M15 9V4h5m0 0l-5 5M9 15v5H4m0 0l5-5m6 5v-5h5m0 0l-5-5"/>
-                </svg>
-            </button>
+        <div class="top-actions">
             <!-- 切换前后摄像头 -->
-            <button id="btnSwitchCam" type="button" title="切换摄像头" class="p-2 sm:p-2.5 rounded-full bg-zinc-900/85 hover:bg-zinc-800 border border-white/15 backdrop-blur-md transition active:scale-95">
-                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            <button id="btnSwitchCam" type="button" class="icon-btn" title="切换前后摄像头">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                 </svg>
             </button>
             <!-- 镜像翻转 -->
-            <button id="btnMirror" type="button" title="画面镜像翻转" class="p-2 sm:p-2.5 rounded-full bg-zinc-900/85 hover:bg-zinc-800 border border-white/15 backdrop-blur-md transition active:scale-95">
-                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+            <button id="btnMirror" type="button" class="icon-btn" title="画面镜像翻转">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
                 </svg>
             </button>
-            <!-- 展开/折叠设置面板 -->
-            <button id="btnSettings" type="button" title="水印与心率设置" class="p-2 sm:p-2.5 rounded-full bg-rose-600/95 hover:bg-rose-500 border border-rose-400/30 backdrop-blur-md transition active:scale-95 shadow-lg shadow-rose-900/30">
-                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            <!-- 全屏切换 -->
+            <button id="btnFullscreen" type="button" class="icon-btn" title="全屏切换">
+                <svg id="iconFsEnter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 8V4h4M4 4l5 5M20 8V4h-4m4 0l-5 5M4 16v4h4m-4 0l5-5M20 16v4h-4m4 0l-5-5"/>
+                </svg>
+                <svg id="iconFsExit" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 9V4H4m0 0l5 5M15 9V4h5m0 0l-5 5M9 15v5H4m0 0l5-5m6 5v-5h5m0 0l-5-5"/>
+                </svg>
+            </button>
+            <!-- 设置面板 -->
+            <button id="btnSettings" type="button" class="icon-btn accent" title="心率与水印设置">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
                 </svg>
             </button>
         </div>
     </header>
 
-    <!-- 主区域：全尺寸相机取景器 (Canvas) -->
-    <main class="flex-1 relative flex items-center justify-center bg-black overflow-hidden">
-        <!-- 隐藏的 Video 元素，用于捕获摄像头流 -->
-        <video id="cameraVideo" autoplay playsinline muted class="hidden"></video>
-
-        <!-- 实时合成画布（取景器） -->
-        <canvas id="previewCanvas" class="max-w-full max-h-full w-full h-full object-contain"></canvas>
-
-        <!-- 无摄像头 / 权限拒绝 降级提示界面 -->
-        <div id="fallbackOverlay" class="hidden absolute inset-0 z-20 bg-zinc-950/90 flex flex-col items-center justify-center p-6 text-center">
-            <div class="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-4 text-rose-500">
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18"/>
-                </svg>
-            </div>
-            <h2 class="text-xl font-bold text-white mb-2">无法访问摄像头</h2>
-            <p id="fallbackReason" class="text-sm text-zinc-400 max-w-sm mb-6">
-                未检测到摄像头设备，或浏览器拒绝了相机权限。请检查权限设置，或使用模拟演示背景体验心率水印。
-            </p>
-            <div class="flex flex-wrap items-center justify-center gap-3">
-                <button id="btnRetryCam" type="button" class="px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium transition active:scale-95">
-                    重新请求摄像头
-                </button>
-                <button id="btnDemoMode" type="button" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold shadow-lg shadow-rose-900/40 transition active:scale-95">
-                    使用模拟演示背景
-                </button>
-            </div>
+    <!-- 摄像头错误/降级提示层 -->
+    <div id="fallbackOverlay">
+        <div class="fallback-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                <path d="M3 3l18 18"/>
+            </svg>
         </div>
-    </main>
+        <h2 class="fallback-title">无法访问摄像头</h2>
+        <p id="fallbackReason" class="fallback-desc">未检测到摄像头设备或权限受限，请检查权限设置或使用模拟演示背景。</p>
+        <div class="fallback-actions">
+            <button id="btnRetryCam" type="button" class="btn-secondary">重新请求摄像头</button>
+            <button id="btnDemoMode" type="button" class="btn-primary">使用模拟演示背景</button>
+        </div>
+    </div>
 
-    <!-- 底部控制栏（快门、录像、最近拍摄预览） -->
-    <footer class="fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-black/90 via-black/60 to-transparent pb-6 pt-8 px-6">
-        <div class="max-w-md mx-auto flex items-center justify-between">
-            <!-- 左侧：最近拍摄缩略图 -->
-            <div class="w-16 flex justify-start">
-                <button id="btnLastCapture" type="button" class="hidden w-12 h-12 rounded-xl overflow-hidden border-2 border-white/40 bg-zinc-900 shadow-lg relative group active:scale-95 transition">
-                    <img id="thumbImg" src="" alt="最近拍摄" class="w-full h-full object-cover">
-                    <span id="thumbBadge" class="hidden absolute bottom-0.5 right-0.5 bg-red-600 text-[9px] text-white px-1 rounded font-bold">VID</span>
+    <!-- 底部快门与录像控制栏 -->
+    <footer class="bottom-bar">
+        <div class="bottom-inner">
+            <div class="side-slot">
+                <button id="btnLastCapture" type="button" class="thumb-btn" title="查看最近拍摄">
+                    <img id="thumbImg" src="" alt="最近拍摄">
+                    <span id="thumbBadge" class="thumb-badge">VID</span>
                 </button>
-                <div id="thumbPlaceholder" class="w-12 h-12 rounded-xl border border-white/10 bg-zinc-900/50 flex items-center justify-center text-zinc-600">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                <div id="thumbPlaceholder" class="thumb-placeholder">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                        <circle cx="8.5" cy="8.5" r="1.5"/>
+                        <polyline points="21 15 16 10 5 21"/>
                     </svg>
                 </div>
             </div>
 
-            <!-- 中间：大快门拍照按钮 -->
-            <button id="btnShutter" type="button" title="拍照" class="relative w-20 h-20 rounded-full border-4 border-white flex items-center justify-center p-1.5 active:scale-90 transition-transform shadow-2xl">
-                <span class="w-full h-full rounded-full bg-white hover:bg-zinc-200 transition"></span>
+            <button id="btnShutter" type="button" class="shutter-btn" title="拍照">
+                <span class="shutter-inner"></span>
             </button>
 
-            <!-- 右侧：录像按钮 -->
-            <div class="w-16 flex justify-end">
-                <button id="btnRecord" type="button" title="开始/停止录像" class="w-12 h-12 rounded-full border-2 border-white/60 bg-zinc-900/70 flex items-center justify-center active:scale-95 transition backdrop-blur-md">
-                    <span id="recBtnInner" class="w-5 h-5 rounded-full bg-red-500 transition-all duration-200"></span>
+            <div class="side-slot right">
+                <button id="btnRecord" type="button" class="record-btn" title="开始/停止录像">
+                    <span class="record-inner"></span>
                 </button>
             </div>
         </div>
     </footer>
 
-    <!-- 设置面板（侧边栏抽屉） -->
-    <aside id="settingsPanel" class="fixed inset-y-0 right-0 z-40 w-full sm:w-96 bg-zinc-950/95 backdrop-blur-xl border-l border-white/10 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
-        <!-- 面板头部 -->
-        <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-                <h2 class="text-base font-bold text-white">心率与水印设置</h2>
-            </div>
-            <button id="btnCloseSettings" type="button" class="p-2 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+    <!-- 设置抽屉背景遮罩（关闭时 pointer-events: none） -->
+    <div id="settingsBackdrop"></div>
+
+    <!-- 设置抽屉面板 -->
+    <aside id="settingsPanel" aria-label="心率与水印设置">
+        <div class="panel-header">
+            <h2 class="panel-title">
+                <span style="width:8px;height:8px;border-radius:50%;background:#f43f5e;display:inline-block;"></span>
+                心率与水印设置
+            </h2>
+            <button id="btnCloseSettings" type="button" class="close-x" title="关闭设置">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
             </button>
         </div>
 
-        <!-- 面板内容区 -->
-        <div class="flex-1 overflow-y-auto p-5 space-y-6 no-scrollbar">
-
-            <!-- 1. 心率数据源模块 -->
-            <section class="space-y-3">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">心率数据源</h3>
-                    <span id="hrSourceBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-medium">模拟模式</span>
+        <div class="panel-body">
+            <!-- 1. 心率数据源 -->
+            <div>
+                <div class="section-head">
+                    <h3 class="section-label">心率数据源</h3>
+                    <span id="hrSourceBadge" class="badge">模拟模式</span>
                 </div>
-
-                <!-- 蓝牙连接卡片 -->
-                <div class="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <div class="text-sm font-semibold text-white">蓝牙心率广播 (BLE)</div>
-                            <div id="bleDeviceInfo" class="text-xs text-zinc-400 mt-0.5 truncate">支持佳明 / 小米 / 华为 / 心率带</div>
+                <div class="card-box">
+                    <div class="ble-row">
+                        <div class="ble-info">
+                            <div class="ble-info-title">蓝牙心率广播 (BLE)</div>
+                            <div id="bleDeviceInfo" class="ble-info-sub">支持佳明 / 小米 / 华为 / 心率带</div>
                         </div>
-                        <button id="btnBlePanel" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition active:scale-95">
-                            连接设备
-                        </button>
+                        <button id="btnBlePanel" type="button" class="btn-ble">连接设备</button>
                     </div>
                 </div>
 
-                <!-- 模拟心率控制 -->
-                <div id="simControls" class="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm font-medium text-zinc-200">模拟基准心率</span>
-                        <span class="text-sm font-bold text-rose-400"><span id="simBpmVal">84</span></span>
+                <div class="card-box" style="margin-top:10px;">
+                    <div class="slider-row">
+                        <div class="slider-top">
+                            <span>模拟基准心率</span>
+                            <span id="simBpmVal" class="slider-val">84</span>
+                        </div>
+                        <input id="sliderSimBpm" type="range" min="45" max="210" value="84">
                     </div>
-                    <input id="sliderSimBpm" type="range" min="45" max="210" value="84" class="w-full">
-                    <div class="flex items-center justify-between pt-1">
-                        <span class="text-xs text-zinc-400">开启真实运动微幅波动</span>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input id="toggleFluctuate" type="checkbox" checked class="sr-only peer">
-                            <div class="w-9 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-500"></div>
+                    <div class="switch-row">
+                        <span>开启真实运动微幅波动</span>
+                        <label class="switch">
+                            <input id="toggleFluctuate" type="checkbox" checked>
+                            <span class="switch-slider"></span>
                         </label>
                     </div>
                 </div>
-            </section>
+            </div>
 
             <!-- 2. 水印风格 -->
-            <section class="space-y-3">
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">水印风格</h3>
-                <div class="grid grid-cols-3 gap-2" id="styleSelector">
-                    <button type="button" data-style="hud" class="style-btn py-2.5 px-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition">
-                        现代毛玻璃
-                    </button>
-                    <button type="button" data-style="card" class="style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition">
-                        极简浮雕
-                    </button>
-                    <button type="button" data-style="cyber" class="style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition">
-                        极细描边框
-                    </button>
+            <div>
+                <div class="section-head">
+                    <h3 class="section-label">水印风格</h3>
                 </div>
-            </section>
+                <div class="grid-3">
+                    <button type="button" class="opt-btn style-btn active" data-style="hud">现代毛玻璃</button>
+                    <button type="button" class="opt-btn style-btn" data-style="card">极简浮雕</button>
+                    <button type="button" class="opt-btn style-btn" data-style="cyber">极细描边框</button>
+                </div>
+            </div>
 
-            <!-- 3. 位置与尺寸调节 -->
-            <section class="space-y-3">
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">位置与外观</h3>
-
-                <!-- 位置 4 选 1 -->
-                <div class="grid grid-cols-2 gap-2" id="posSelector">
-                    <button type="button" data-pos="tl" class="pos-btn py-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 text-xs font-medium hover:bg-zinc-800 transition">左上角</button>
-                    <button type="button" data-pos="tr" class="pos-btn py-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 text-xs font-medium hover:bg-zinc-800 transition">右上角</button>
-                    <button type="button" data-pos="bl" class="pos-btn py-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition">左下角</button>
-                    <button type="button" data-pos="br" class="pos-btn py-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 text-xs font-medium hover:bg-zinc-800 transition">右下角</button>
+            <!-- 3. 位置与尺寸 -->
+            <div>
+                <div class="section-head">
+                    <h3 class="section-label">位置与外观</h3>
+                </div>
+                <div class="grid-2" style="margin-bottom:10px;">
+                    <button type="button" class="opt-btn pos-btn" data-pos="tl">左上角</button>
+                    <button type="button" class="opt-btn pos-btn" data-pos="tr">右上角</button>
+                    <button type="button" class="opt-btn pos-btn active" data-pos="bl">左下角</button>
+                    <button type="button" class="opt-btn pos-btn" data-pos="br">右下角</button>
                 </div>
 
-                <!-- 透明度与缩放 -->
-                <div class="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 space-y-3">
-                    <div>
-                        <div class="flex justify-between text-xs mb-1.5">
-                            <span class="text-zinc-300">水印透明度</span>
-                            <span id="opacityVal" class="text-zinc-400 font-mono">95%</span>
+                <div class="card-box">
+                    <div class="slider-row">
+                        <div class="slider-top">
+                            <span>水印透明度</span>
+                            <span id="opacityVal" class="slider-val">96%</span>
                         </div>
-                        <input id="sliderOpacity" type="range" min="30" max="100" value="95" class="w-full">
+                        <input id="sliderOpacity" type="range" min="30" max="100" value="96">
                     </div>
-
-                    <!-- 缩放比例（默认 120%，最高可调至 200%） -->
-                    <div>
-                        <div class="flex justify-between text-xs mb-1.5">
-                            <span class="text-zinc-300">水印缩放比例</span>
-                            <span id="scaleVal" class="text-zinc-400 font-mono">120%</span>
+                    <div class="slider-row">
+                        <div class="slider-top">
+                            <span>水印缩放比例</span>
+                            <span id="scaleVal" class="slider-val">120%</span>
                         </div>
-                        <input id="sliderScale" type="range" min="70" max="200" value="120" class="w-full">
+                        <input id="sliderScale" type="range" min="60" max="200" value="120">
                     </div>
                 </div>
-            </section>
+            </div>
 
             <!-- 4. 演示背景切换 -->
-            <section class="pt-2 border-t border-white/10">
-                <button id="btnToggleDemoInSettings" type="button" class="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs text-zinc-300 font-medium transition">
-                    切换为模拟演示背景
-                </button>
-            </section>
+            <div>
+                <button id="btnToggleDemoInSettings" type="button" class="full-btn">切换为模拟演示背景</button>
+            </div>
         </div>
     </aside>
 
-    <!-- 拍摄结果预览与下载弹窗 -->
-    <div id="previewModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-zinc-900 border border-white/15 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-            <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
-                <h3 id="modalTitle" class="text-sm font-bold text-white">照片预览</h3>
-                <button id="btnCloseModal" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+    <!-- 媒体预览与下载弹窗 -->
+    <div id="previewModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modalTitle" class="modal-title">高清预览</h3>
+                <button id="btnCloseModal" type="button" class="close-x" title="关闭预览">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
                     </svg>
                 </button>
             </div>
-            <div class="flex-1 bg-black flex items-center justify-center overflow-hidden p-2">
-                <img id="modalImg" src="" alt="预览照片" class="hidden max-h-[65vh] max-w-full rounded-xl object-contain">
-                <video id="modalVideo" controls playsinline class="hidden max-h-[65vh] max-w-full rounded-xl"></video>
+            <div class="modal-body">
+                <img id="modalImg" src="" alt="预览照片">
+                <video id="modalVideo" controls playsinline></video>
             </div>
-            <div class="p-4 border-t border-white/10 flex items-center justify-end gap-3 bg-zinc-900">
-                <button id="btnCloseModal2" type="button" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium transition">
-                    继续拍摄
-                </button>
-                <a id="btnDownloadMedia" href="#" download="HR_Cam.png" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-rose-900/30 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            <div class="modal-footer">
+                <button id="btnCloseModal2" type="button" class="btn-secondary">继续拍摄</button>
+                <a id="btnDownloadMedia" href="#" download="HR_Cam.png" class="btn-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
                     </svg>
                     <span>保存到本地</span>
                 </a>
@@ -347,133 +1123,117 @@
 
     <script>
         /**
-         * 心率广播相机 · 核心逻辑
-         * 包含：摄像头管理、Web Bluetooth 心率解析、Canvas 实时极简心率水印合成、拍照与录像
+         * 心率广播相机 · 单文件零依赖核心逻辑
+         * 1. 优先绑定所有 UI 事件（全部包裹 try/catch），确保按钮永不卡死
+         * 2. 纯数字超大心率水印：爱心与数字严格 1:1 等高与光学中轴对齐，逐位等宽排版防抖动
+         * 3. 支持 Web Bluetooth (0x180D / 0x2A37)、前后摄切换、镜像、全屏、拍照与录像
          */
-        (() => {
-            // ================= DOM 元素引用 =================
-            const video = document.getElementById('cameraVideo');
-            const canvas = document.getElementById('previewCanvas');
-            const ctx = canvas.getContext('2d', { alpha: false });
+        document.addEventListener('DOMContentLoaded', () => {
+            // ================= 安全 DOM 获取与事件绑定工具 =================
+            const $ = (id) => document.getElementById(id);
 
-            const fallbackOverlay = document.getElementById('fallbackOverlay');
-            const fallbackReason = document.getElementById('fallbackReason');
-            const flashOverlay = document.getElementById('flashOverlay');
-            const toastContainer = document.getElementById('toastContainer');
+            function onClick(elOrId, handler) {
+                const el = typeof elOrId === 'string' ? $(elOrId) : elOrId;
+                if (!el) return;
+                el.addEventListener('click', (e) => {
+                    try {
+                        handler(e);
+                    } catch (err) {
+                        console.error('按钮事件执行异常:', err);
+                    }
+                });
+            }
 
-            // 顶部栏
-            const btnBluetooth = document.getElementById('btnBluetooth');
-            const bleDot = document.getElementById('bleDot');
-            const bleText = document.getElementById('bleText');
-            const btnFullscreen = document.getElementById('btnFullscreen');
-            const iconFullscreenEnter = document.getElementById('iconFullscreenEnter');
-            const iconFullscreenExit = document.getElementById('iconFullscreenExit');
-            const btnSwitchCam = document.getElementById('btnSwitchCam');
-            const btnMirror = document.getElementById('btnMirror');
-            const btnSettings = document.getElementById('btnSettings');
-            const recIndicator = document.getElementById('recIndicator');
-            const recTimer = document.getElementById('recTimer');
+            // ================= DOM 引用 =================
+            const video = $('cameraVideo');
+            const canvas = $('previewCanvas');
+            const ctx = canvas ? canvas.getContext('2d', { alpha: false }) : null;
 
-            // 底部栏
-            const btnShutter = document.getElementById('btnShutter');
-            const btnRecord = document.getElementById('btnRecord');
-            const recBtnInner = document.getElementById('recBtnInner');
-            const btnLastCapture = document.getElementById('btnLastCapture');
-            const thumbImg = document.getElementById('thumbImg');
-            const thumbBadge = document.getElementById('thumbBadge');
-            const thumbPlaceholder = document.getElementById('thumbPlaceholder');
+            const flashOverlay = $('flashOverlay');
+            const toastContainer = $('toastContainer');
+            const fallbackOverlay = $('fallbackOverlay');
+            const fallbackReason = $('fallbackReason');
 
-            // 设置面板
-            const settingsPanel = document.getElementById('settingsPanel');
-            const btnCloseSettings = document.getElementById('btnCloseSettings');
-            const btnBlePanel = document.getElementById('btnBlePanel');
-            const bleDeviceInfo = document.getElementById('bleDeviceInfo');
-            const hrSourceBadge = document.getElementById('hrSourceBadge');
-            const sliderSimBpm = document.getElementById('sliderSimBpm');
-            const simBpmVal = document.getElementById('simBpmVal');
-            const toggleFluctuate = document.getElementById('toggleFluctuate');
-            const sliderOpacity = document.getElementById('sliderOpacity');
-            const opacityVal = document.getElementById('opacityVal');
-            const sliderScale = document.getElementById('sliderScale');
-            const scaleVal = document.getElementById('scaleVal');
-            const btnToggleDemoInSettings = document.getElementById('btnToggleDemoInSettings');
+            const bleDot = $('bleDot');
+            const bleText = $('bleText');
+            const bleDeviceInfo = $('bleDeviceInfo');
+            const btnBlePanel = $('btnBlePanel');
+            const hrSourceBadge = $('hrSourceBadge');
 
-            // 降级按钮
-            const btnRetryCam = document.getElementById('btnRetryCam');
-            const btnDemoMode = document.getElementById('btnDemoMode');
+            const recIndicator = $('recIndicator');
+            const recTimer = $('recTimer');
+            const btnRecord = $('btnRecord');
 
-            // 预览弹窗
-            const previewModal = document.getElementById('previewModal');
-            const modalTitle = document.getElementById('modalTitle');
-            const modalImg = document.getElementById('modalImg');
-            const modalVideo = document.getElementById('modalVideo');
-            const btnDownloadMedia = document.getElementById('btnDownloadMedia');
-            const btnCloseModal = document.getElementById('btnCloseModal');
-            const btnCloseModal2 = document.getElementById('btnCloseModal2');
+            const iconFsEnter = $('iconFsEnter');
+            const iconFsExit = $('iconFsExit');
+
+            const btnLastCapture = $('btnLastCapture');
+            const thumbImg = $('thumbImg');
+            const thumbBadge = $('thumbBadge');
+            const thumbPlaceholder = $('thumbPlaceholder');
+
+            const settingsPanel = $('settingsPanel');
+            const settingsBackdrop = $('settingsBackdrop');
+            const sliderSimBpm = $('sliderSimBpm');
+            const simBpmVal = $('simBpmVal');
+            const toggleFluctuate = $('toggleFluctuate');
+            const sliderOpacity = $('sliderOpacity');
+            const opacityVal = $('opacityVal');
+            const sliderScale = $('sliderScale');
+            const scaleVal = $('scaleVal');
+            const btnToggleDemoInSettings = $('btnToggleDemoInSettings');
+
+            const previewModal = $('previewModal');
+            const modalTitle = $('modalTitle');
+            const modalImg = $('modalImg');
+            const modalVideo = $('modalVideo');
+            const btnDownloadMedia = $('btnDownloadMedia');
 
             // ================= 应用状态 =================
             const state = {
-                // 相机状态
                 stream: null,
-                currentFacingMode: 'user', // 'user' 前置 | 'environment' 后置
-                isMirrored: true,          // 前置默认镜像
+                currentFacingMode: 'user',
+                isMirrored: true,
                 demoMode: false,
 
-                // 心率状态
                 bpm: 84,
                 simBaseBpm: 84,
                 fluctuate: true,
                 bleConnected: false,
                 bleDevice: null,
-                bleCharacteristic: null,
                 bleDeviceName: '',
 
-                // 动画状态
-                beatPhase: 0,              // 0 ~ 1 心跳周期相位
+                beatPhase: 0,
                 demoTime: 0,
 
-                // 水印配置（默认现代毛玻璃胶囊风格，默认缩放 120%）
-                style: 'hud',              // 'hud' 现代毛玻璃 | 'card' 极简浮雕 | 'cyber' 极细描边框
-                position: 'bl',            // 'tl' | 'tr' | 'bl' | 'br'
+                style: 'hud',      // 'hud' 现代毛玻璃 | 'card' 极简浮雕 | 'cyber' 极细描边框
+                position: 'bl',    // 'tl' | 'tr' | 'bl' | 'br'
                 opacity: 0.96,
-                scale: 1.2,
+                scale: 1.2,        // 默认 120%
 
-                // 录像状态
                 isRecording: false,
                 mediaRecorder: null,
                 recordedChunks: [],
                 recStartTime: 0,
                 recInterval: null,
 
-                // 最近拍摄媒体
                 lastMedia: null
             };
 
-            // ================= 工具函数 =================
-
-            /** 显示轻量级 Toast 提示（替代 alert） */
+            // ================= Toast 与音效 =================
             function showToast(msg, type = 'info') {
+                if (!toastContainer) return;
                 const el = document.createElement('div');
-                const colors = {
-                    info: 'bg-zinc-800/95 border-white/15 text-white',
-                    success: 'bg-emerald-600/95 border-emerald-400/30 text-white',
-                    warn: 'bg-amber-600/95 border-amber-400/30 text-white',
-                    error: 'bg-rose-600/95 border-rose-400/30 text-white'
-                };
-                el.className = `px-4 py-2.5 rounded-2xl border backdrop-blur-md text-xs sm:text-sm font-medium shadow-xl transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+                el.className = `toast-item ${type !== 'info' ? 'toast-' + type : ''}`;
                 el.textContent = msg;
                 toastContainer.appendChild(el);
-
-                requestAnimationFrame(() => {
-                    el.classList.remove('opacity-0', 'translate-y-2');
-                });
+                requestAnimationFrame(() => el.classList.add('show'));
                 setTimeout(() => {
-                    el.classList.add('opacity-0', '-translate-y-2');
-                    setTimeout(() => el.remove(), 300);
-                }, 3000);
+                    el.classList.remove('show');
+                    setTimeout(() => el.remove(), 260);
+                }, 2800);
             }
 
-            /** 使用 Web Audio API 合成清脆的快门音效 */
             function playShutterSound() {
                 try {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -482,112 +1242,166 @@
                     const osc = audioCtx.createOscillator();
                     const gain = audioCtx.createGain();
                     osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(900, audioCtx.currentTime);
-                    osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.08);
-                    gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+                    osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(140, audioCtx.currentTime + 0.075);
+                    gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
                     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
                     osc.connect(gain);
                     gain.connect(audioCtx.destination);
                     osc.start();
-                    osc.stop(audioCtx.currentTime + 0.09);
-                } catch (e) {
-                    // 忽略音频播放限制
+                    osc.stop(audioCtx.currentTime + 0.085);
+                } catch (_) {
+                    // 忽略不支持或自动播放受限
                 }
             }
 
-            /** 根据当前 BPM 计算心率区间主题色 */
-            function getHeartRateZone(bpm) {
-                if (bpm < 90)  return { color: '#38bdf8' };
-                if (bpm < 115) return { color: '#4ade80' };
-                if (bpm < 138) return { color: '#facc15' };
-                if (bpm < 158) return { color: '#fb923c' };
-                if (bpm < 175) return { color: '#f43f5e' };
-                return               { color: '#e879f9' };
+            // ================= 设置抽屉控制 =================
+            function openSettings() {
+                if (settingsPanel) settingsPanel.classList.add('open');
+                if (settingsBackdrop) settingsBackdrop.classList.add('open');
             }
 
-            // ================= 摄像头管理 =================
+            function closeSettings() {
+                if (settingsPanel) settingsPanel.classList.remove('open');
+                if (settingsBackdrop) settingsBackdrop.classList.remove('open');
+            }
+
+            // ================= 摄像头控制 =================
+            function showFallback(reason) {
+                if (fallbackReason) fallbackReason.textContent = reason;
+                if (fallbackOverlay) fallbackOverlay.classList.add('visible');
+            }
+
+            function hideFallback() {
+                if (fallbackOverlay) fallbackOverlay.classList.remove('visible');
+            }
 
             async function startCamera() {
                 state.demoMode = false;
-                fallbackOverlay.classList.add('hidden');
-                btnToggleDemoInSettings.textContent = '切换为模拟演示背景';
+                hideFallback();
+                if (btnToggleDemoInSettings) btnToggleDemoInSettings.textContent = '切换为模拟演示背景';
 
-                // 停止旧流
                 if (state.stream) {
-                    state.stream.getTracks().forEach(t => t.stop());
+                    try {
+                        state.stream.getTracks().forEach((t) => t.stop());
+                    } catch (_) {}
                     state.stream = null;
                 }
 
-                // 检测非安全上下文（如本地 file:// 或 content:// 协议）
+                // 精准区分非安全上下文（如本地 content:// 或 file:// 协议）
                 if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    showFallback('当前为非安全协议（如 content:// 或 file://），浏览器出于安全策略已禁用摄像头。请通过 HTTPS 或 localhost 打开，或使用模拟演示背景。');
+                    showFallback('当前为非安全协议（如 content:// 或 file://），浏览器出于安全策略已禁用摄像头。请通过 HTTPS 或 localhost 打开，或点击下方使用模拟演示背景。');
                     return;
                 }
 
                 try {
-                    const constraints = {
+                    const stream = await navigator.mediaDevices.getUserMedia({
                         video: {
                             facingMode: state.currentFacingMode,
                             width: { ideal: 1920 },
                             height: { ideal: 1080 }
                         },
                         audio: false
-                    };
-                    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    });
                     state.stream = stream;
                     video.srcObject = stream;
                     await video.play();
-
-                    // 同步画布内部分辨率与视频流，保证高清输出
-                    if (video.videoWidth && video.videoHeight) {
+                    if (video.videoWidth && video.videoHeight && canvas) {
                         canvas.width = video.videoWidth;
                         canvas.height = video.videoHeight;
                     }
                 } catch (err) {
                     console.error('摄像头启动失败:', err);
-                    let msg = '无法访问摄像头，请检查设备连接或浏览器权限设置。';
-                    if (err && err.name === 'NotAllowedError') {
-                        msg = '您拒绝了摄像头访问权限，请在浏览器地址栏允许权限后重试，或点击下方使用模拟演示背景。';
-                    } else if (err && err.name === 'NotFoundError') {
-                        msg = '未在当前设备上检测到可用的摄像头。';
+                    let msg = '无法访问摄像头，请检查设备连接或浏览器权限。';
+                    if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+                        msg = '您拒绝了摄像头访问权限，请在浏览器地址栏允许相机权限后点击重试，或使用模拟演示背景。';
+                    } else if (err && (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError')) {
+                        msg = '未检测到可用的摄像头设备，您可以使用模拟演示背景体验心率水印。';
                     }
                     showFallback(msg);
                 }
             }
 
-            function showFallback(reason) {
-                fallbackReason.textContent = reason;
-                fallbackOverlay.classList.remove('hidden');
-            }
-
             function enableDemoMode() {
                 if (state.stream) {
-                    state.stream.getTracks().forEach(t => t.stop());
+                    try {
+                        state.stream.getTracks().forEach((t) => t.stop());
+                    } catch (_) {}
                     state.stream = null;
                 }
                 state.demoMode = true;
-                fallbackOverlay.classList.add('hidden');
-                canvas.width = 1280;
-                canvas.height = 720;
-                btnToggleDemoInSettings.textContent = '尝试重新开启真实摄像头';
+                hideFallback();
+                if (canvas) {
+                    canvas.width = window.innerWidth > window.innerHeight ? 1280 : 720;
+                    canvas.height = window.innerWidth > window.innerHeight ? 720 : 1280;
+                }
+                if (btnToggleDemoInSettings) btnToggleDemoInSettings.textContent = '尝试重新开启真实摄像头';
                 showToast('已开启模拟演示背景', 'info');
             }
 
-            // ================= Web Bluetooth 真实心率连接 =================
+            // ================= Web Bluetooth 心率广播 =================
+            function updateBleUI() {
+                if (state.bleConnected) {
+                    if (bleDot) bleDot.classList.add('connected');
+                    if (bleText) bleText.textContent = `${state.bleDeviceName}`;
+                    if (bleDeviceInfo) bleDeviceInfo.textContent = `已连接：${state.bleDeviceName}`;
+                    if (btnBlePanel) {
+                        btnBlePanel.textContent = '断开连接';
+                        btnBlePanel.classList.add('connected');
+                    }
+                    if (hrSourceBadge) {
+                        hrSourceBadge.textContent = '蓝牙实时广播';
+                        hrSourceBadge.classList.add('live');
+                    }
+                } else {
+                    if (bleDot) bleDot.classList.remove('connected');
+                    if (bleText) bleText.textContent = '模拟心率 · 连蓝牙';
+                    if (bleDeviceInfo) bleDeviceInfo.textContent = '支持佳明 / 小米 / 华为 / 心率带';
+                    if (btnBlePanel) {
+                        btnBlePanel.textContent = '连接设备';
+                        btnBlePanel.classList.remove('connected');
+                    }
+                    if (hrSourceBadge) {
+                        hrSourceBadge.textContent = '模拟模式';
+                        hrSourceBadge.classList.remove('live');
+                    }
+                }
+            }
+
+            function onBleDisconnected() {
+                state.bleConnected = false;
+                state.bleDeviceName = '';
+                updateBleUI();
+            }
+
+            function handleHeartRateChanged(event) {
+                try {
+                    const value = event.target.value;
+                    const flags = value.getUint8(0);
+                    const is16Bit = flags & 0x01;
+                    const hr = is16Bit ? value.getUint16(1, true) : value.getUint8(1);
+                    if (hr > 0 && hr < 250) {
+                        state.bpm = hr;
+                    }
+                } catch (err) {
+                    console.warn('心率数据包解析异常:', err);
+                }
+            }
 
             async function connectBluetoothHR() {
-                // 如果已连接，则断开
                 if (state.bleConnected && state.bleDevice) {
-                    if (state.bleDevice.gatt && state.bleDevice.gatt.connected) {
-                        state.bleDevice.gatt.disconnect();
-                    }
+                    try {
+                        if (state.bleDevice.gatt && state.bleDevice.gatt.connected) {
+                            state.bleDevice.gatt.disconnect();
+                        }
+                    } catch (_) {}
                     onBleDisconnected();
                     showToast('已断开蓝牙心率设备', 'info');
                     return;
                 }
 
                 if (!navigator.bluetooth) {
-                    showToast('当前浏览器不支持 Web Bluetooth，请使用 Chrome 或 Edge 浏览器。', 'warn');
+                    showToast('当前浏览器不支持 Web Bluetooth，请使用 Chrome 或 Edge', 'warn');
                     return;
                 }
 
@@ -596,7 +1410,6 @@
                     const device = await navigator.bluetooth.requestDevice({
                         filters: [{ services: ['heart_rate'] }]
                     });
-
                     state.bleDevice = device;
                     device.addEventListener('gattserverdisconnected', onBleDisconnected);
 
@@ -607,10 +1420,8 @@
                     await characteristic.startNotifications();
                     characteristic.addEventListener('characteristicvaluechanged', handleHeartRateChanged);
 
-                    state.bleCharacteristic = characteristic;
                     state.bleConnected = true;
                     state.bleDeviceName = device.name || '蓝牙心率设备';
-
                     updateBleUI();
                     showToast(`已连接：${state.bleDeviceName}`, 'success');
                 } catch (err) {
@@ -621,55 +1432,62 @@
                 }
             }
 
-            /** 解析标准 BLE Heart Rate Measurement (0x2A37) 数据包 */
-            function handleHeartRateChanged(event) {
-                const value = event.target.value;
-                const flags = value.getUint8(0);
-                // 第 0 位为 1 表示心率值为 16 位无符号整数，否则为 8 位
-                const is16Bit = flags & 0x01;
-                const hr = is16Bit ? value.getUint16(1, true) : value.getUint8(1);
-                if (hr > 0 && hr < 250) {
-                    state.bpm = hr;
+            // ================= 全屏切换（兼容 webkitFullscreen） =================
+            function updateFullscreenUI() {
+                const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+                if (iconFsEnter) iconFsEnter.style.display = isFs ? 'none' : 'block';
+                if (iconFsExit) iconFsExit.style.display = isFs ? 'block' : 'none';
+            }
+
+            async function toggleFullscreen() {
+                try {
+                    const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+                    if (!isFs) {
+                        const docEl = document.documentElement;
+                        if (docEl.requestFullscreen) {
+                            await docEl.requestFullscreen();
+                        } else if (docEl.webkitRequestFullscreen) {
+                            docEl.webkitRequestFullscreen();
+                        } else {
+                            showToast('当前浏览器不支持全屏模式', 'warn');
+                            return;
+                        }
+                    } else {
+                        if (document.exitFullscreen) {
+                            await document.exitFullscreen();
+                        } else if (document.webkitExitFullscreen) {
+                            document.webkitExitFullscreen();
+                        }
+                    }
+                } catch (_) {
+                    showToast('当前环境不支持全屏或已被系统限制', 'warn');
                 }
             }
 
-            function onBleDisconnected() {
-                state.bleConnected = false;
-                state.bleDeviceName = '';
-                state.bleCharacteristic = null;
-                updateBleUI();
+            // ================= Canvas 绘图辅助（全兼容手写圆角矩形） =================
+            function roundRectPath(c, x, y, w, h, r) {
+                const radius = Math.min(r, w / 2, h / 2);
+                c.beginPath();
+                c.moveTo(x + radius, y);
+                c.lineTo(x + w - radius, y);
+                c.quadraticCurveTo(x + w, y, x + w, y + radius);
+                c.lineTo(x + w, y + h - radius);
+                c.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+                c.lineTo(x + radius, y + h);
+                c.quadraticCurveTo(x, y + h, x, y + h - radius);
+                c.lineTo(x, y + radius);
+                c.quadraticCurveTo(x, y, x + radius, y);
+                c.closePath();
             }
 
-            function updateBleUI() {
-                if (state.bleConnected) {
-                    bleDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.9)]';
-                    bleText.textContent = `${state.bleDeviceName} · 已连接`;
-                    bleDeviceInfo.textContent = `已连接：${state.bleDeviceName}`;
-                    btnBlePanel.textContent = '断开连接';
-                    btnBlePanel.className = 'shrink-0 px-3 py-1.5 rounded-xl bg-zinc-700 hover:bg-zinc-600 text-white text-xs font-semibold transition active:scale-95';
-                    hrSourceBadge.textContent = '蓝牙实时广播';
-                    hrSourceBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-medium';
-                } else {
-                    bleDot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0 shadow-[0_0_8px_rgba(251,191,36,0.8)]';
-                    bleText.textContent = '模拟心率 · 点击连蓝牙';
-                    bleDeviceInfo.textContent = '支持佳明 / 小米 / 华为 / 心率带';
-                    btnBlePanel.textContent = '连接设备';
-                    btnBlePanel.className = 'shrink-0 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition active:scale-95';
-                    hrSourceBadge.textContent = '模拟模式';
-                    hrSourceBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-medium';
-                }
-            }
-
-            // ================= 模拟心率自然波动 =================
-            setInterval(() => {
-            /** 绘制几何饱满的矢量红心图标（精确匹配数字视觉高度与光学重心） */
-            function drawHeart(c, cx, cy, size, color, glow = false) {
+            /** 绘制几何饱满的矢量红心（精确匹配数字视觉高度与光学重心） */
+            function drawHeart(c, cx, topY, size, color, glow) {
                 c.save();
-                // 视觉光学微调：略微向上偏移 2% 抵消心尖下沉的视错觉，使其与数字中轴完美齐平
-                c.translate(cx, cy - size * 0.02);
+                // 向上微调 2% 抵消心尖下沉的视错觉，确保与数字水平中轴齐平
+                c.translate(cx, topY - size * 0.02);
                 if (glow) {
                     c.shadowColor = 'rgba(255, 59, 92, 0.38)';
-                    c.shadowBlur = size * 0.28;
+                    c.shadowBlur = size * 0.26;
                     c.shadowOffsetY = size * 0.04;
                 }
                 c.fillStyle = color;
@@ -688,16 +1506,35 @@
 
             /** 绘制模拟演示动态背景 */
             function drawDemoBackground(w, h, dt) {
-// ... existing code ... -->
-            /** 核心：在 Canvas 上绘制精致工整的纯数字心率水印（爱心与数字严格等高对齐，零多余文字） */
+                state.demoTime += dt;
+                const grad = ctx.createLinearGradient(0, 0, w, h);
+                grad.addColorStop(0, '#0f172a');
+                grad.addColorStop(0.5, '#18181b');
+                grad.addColorStop(1, '#1e1b4b');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+
+                // 柔和运动光晕
+                const cx = w * 0.5 + Math.sin(state.demoTime * 0.7) * w * 0.18;
+                const cy = h * 0.48 + Math.cos(state.demoTime * 0.5) * h * 0.14;
+                const rad = Math.min(w, h) * 0.45;
+                const radial = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+                radial.addColorStop(0, 'rgba(244, 63, 94, 0.22)');
+                radial.addColorStop(1, 'rgba(244, 63, 94, 0)');
+                ctx.fillStyle = radial;
+                ctx.fillRect(0, 0, w, h);
+            }
+
+            /** 核心：绘制纯数字超大心率水印（严格 1:1 等高对齐 + 逐位等宽防抖） */
             function drawWatermark(w, h) {
-                // 基准缩放：以 720p 短边为参考，默认 120% 清晰工整
+                if (!ctx) return;
+
                 const baseUnit = Math.min(w, h) / 720;
                 const sc = baseUnit * state.scale;
 
                 const bpmStr = String(state.bpm);
                 const fontSize = Math.round(88 * sc);
-                const fontSpec = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "DIN Alternate", "Roboto", sans-serif`;
+                const fontSpec = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "DIN Alternate", "Roboto", "Helvetica Neue", Arial, sans-serif`;
 
                 ctx.save();
                 ctx.font = fontSpec;
@@ -705,26 +1542,29 @@
                     ctx.fontVariantNumeric = 'tabular-nums';
                 }
 
-                // 精确测量数字字高（Cap-Height）并使爱心高度与数字严格一致
+                // 精确测算数字实际字高（capHeight），带安全兜底值
                 const metrics = ctx.measureText(bpmStr);
-                const capHeight = (metrics.actualBoundingBoxAscent && metrics.actualBoundingBoxDescent)
+                const hasBounds = typeof metrics.actualBoundingBoxAscent === 'number' &&
+                                  typeof metrics.actualBoundingBoxDescent === 'number' &&
+                                  (metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent) > 0;
+                const capHeight = hasBounds
                     ? (metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent)
-                    : fontSize * 0.74;
+                    : fontSize * 0.72;
 
-                // 使用等宽数字槽位测算宽度，防止 92 -> 91 -> 90 变化时容器左右抖动
-                const slotWidth = ctx.measureText('0').width;
-                const textWidth = Math.max(metrics.width, slotWidth * bpmStr.length);
+                // 逐位等宽槽位，彻底消除心率变化时的左右晃动
+                const digitSlotW = Math.max(ctx.measureText('0').width, ctx.measureText('8').width);
+                const totalDigitsW = digitSlotW * bpmStr.length;
 
+                // 爱心与数字严格 1:1 等高
                 const heartBaseSize = capHeight;
                 const padX = Math.round(28 * sc);
                 const padY = Math.round(20 * sc);
                 const gap = Math.round(18 * sc);
 
-                const boxW = padX * 2 + heartBaseSize + gap + textWidth;
+                const boxW = padX * 2 + heartBaseSize + gap + totalDigitsW;
                 const boxH = padY * 2 + capHeight;
                 const margin = Math.round(32 * sc);
 
-                // 计算四角坐标
                 let x = margin;
                 let y = h - boxH - margin;
                 if (state.position === 'tl') { x = margin; y = margin; }
@@ -734,12 +1574,11 @@
                 const centerY = y + boxH / 2;
                 ctx.globalAlpha = state.opacity;
 
-                // --- 1. 绘制水印容器（3 种精致工整风格） ---
+                // --- 1. 绘制容器背景（3 种精美工整风格） ---
                 if (state.style === 'hud') {
-                    // 风格 1：现代毛玻璃胶囊（默认，watchOS / Leica HUD 质感）
+                    // 现代毛玻璃胶囊（默认）
                     const radius = boxH / 2;
                     roundRectPath(ctx, x, y, boxW, boxH, radius);
-
                     ctx.save();
                     ctx.shadowColor = 'rgba(0, 0, 0, 0.36)';
                     ctx.shadowBlur = 22 * sc;
@@ -748,22 +1587,19 @@
                     ctx.fill();
                     ctx.restore();
 
-                    // 外层细腻半透明描边
                     ctx.lineWidth = Math.max(1, 1.25 * sc);
                     ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
                     ctx.stroke();
 
-                    // 内层顶部高光微线
                     const inset = Math.max(1, 1.25 * sc);
                     roundRectPath(ctx, x + inset, y + inset, boxW - inset * 2, boxH - inset * 2, Math.max(2, radius - inset));
                     ctx.lineWidth = Math.max(0.8, 0.9 * sc);
                     ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
                     ctx.stroke();
                 } else if (state.style === 'cyber') {
-                    // 风格 3：极细建筑描边框（工整微圆角矩形）
+                    // 极细描边框
                     const radius = 16 * sc;
                     roundRectPath(ctx, x, y, boxW, boxH, radius);
-
                     ctx.save();
                     ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
                     ctx.shadowBlur = 16 * sc;
@@ -777,7 +1613,7 @@
                     ctx.stroke();
                 }
 
-                // --- 2. 绘制克制细腻的脉动爱心（与数字严格等高、同轴居中） ---
+                // --- 2. 绘制克制自然的脉动红心（0.98 ~ 1.06） ---
                 const p = state.beatPhase;
                 let pulse = 1.0;
                 if (p < 0.14) {
@@ -793,7 +1629,6 @@
                 const heartTopY = centerY - heartSize / 2;
 
                 if (state.style === 'card') {
-                    // 极简浮雕模式：多层柔和光学阴影
                     ctx.save();
                     ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
                     ctx.shadowBlur = 14 * sc;
@@ -804,106 +1639,172 @@
                     drawHeart(ctx, heartCenterX, heartTopY, heartSize, '#FF3B5C', true);
                 }
 
-                // --- 3. 绘制工整等宽心率数字（光学垂直居中） ---
-                ctx.textAlign = 'left';
+                // --- 3. 逐位等宽绘制心率数字（光学垂直居中） ---
+                ctx.textAlign = 'center';
                 ctx.textBaseline = 'alphabetic';
                 ctx.font = fontSpec;
                 ctx.fillStyle = '#FFFFFF';
 
-                // 利用实际字形 ascent/descent 计算精确光学基线，确保数字与爱心上下边缘齐平
-                const baselineY = (metrics.actualBoundingBoxAscent && metrics.actualBoundingBoxDescent)
+                const baselineY = hasBounds
                     ? centerY + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2
                     : centerY + capHeight * 0.36;
 
-                const textX = x + padX + heartBaseSize + gap + (textWidth - metrics.width) / 2;
+                const digitsStartX = x + padX + heartBaseSize + gap;
 
-                if (state.style === 'card') {
-                    // 极简浮雕：双层光学投影确保任意亮暗背景皆清晰工整
-                    ctx.save();
-                    ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
-                    ctx.shadowBlur = 16 * sc;
-                    ctx.shadowOffsetY = 3 * sc;
-                    ctx.fillText(bpmStr, textX, baselineY);
-                    ctx.restore();
+                for (let i = 0; i < bpmStr.length; i++) {
+                    const ch = bpmStr[i];
+                    const chCenterX = digitsStartX + i * digitSlotW + digitSlotW / 2;
 
-                    ctx.save();
-                    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-                    ctx.shadowBlur = 4 * sc;
-                    ctx.shadowOffsetY = 1 * sc;
-                    ctx.fillText(bpmStr, textX, baselineY);
-                    ctx.restore();
-                } else {
-                    ctx.save();
-                    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-                    ctx.shadowBlur = 8 * sc;
-                    ctx.shadowOffsetY = 2 * sc;
-                    ctx.fillText(bpmStr, textX, baselineY);
-                    ctx.restore();
+                    if (state.style === 'card') {
+                        ctx.save();
+                        ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
+                        ctx.shadowBlur = 16 * sc;
+                        ctx.shadowOffsetY = 3 * sc;
+                        ctx.fillText(ch, chCenterX, baselineY);
+                        ctx.restore();
+
+                        ctx.save();
+                        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+                        ctx.shadowBlur = 4 * sc;
+                        ctx.shadowOffsetY = 1 * sc;
+                        ctx.fillText(ch, chCenterX, baselineY);
+                        ctx.restore();
+                    } else {
+                        ctx.save();
+                        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+                        ctx.shadowBlur = 8 * sc;
+                        ctx.shadowOffsetY = 2 * sc;
+                        ctx.fillText(ch, chCenterX, baselineY);
+                        ctx.restore();
+                    }
                 }
 
                 ctx.restore();
             }
 
+            // ================= 模拟心率自然波动 =================
+            setInterval(() => {
+                if (!state.bleConnected && state.fluctuate) {
+                    const delta = Math.round((Math.random() - 0.5) * 4);
+                    const next = Math.max(45, Math.min(210, state.bpm + delta));
+                    // 向基准心率温和回归
+                    if (Math.abs(next - state.simBaseBpm) > 6) {
+                        state.bpm += next > state.simBaseBpm ? -1 : 1;
+                    } else {
+                        state.bpm = next;
+                    }
+                }
+            }, 1100);
+
             // ================= 主渲染循环 =================
             let lastFrameTime = performance.now();
 
             function renderLoop(now) {
-                const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
-                lastFrameTime = now;
+                try {
+                    const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+                    lastFrameTime = now;
 
-                // 推进心跳相位（真实同步 BPM 频率）
-                state.beatPhase = (state.beatPhase + (state.bpm / 60) * dt) % 1;
+                    state.beatPhase = (state.beatPhase + (state.bpm / 60) * dt) % 1;
 
-                const w = canvas.width;
-                const h = canvas.height;
+                    if (canvas && ctx) {
+                        const w = canvas.width;
+                        const h = canvas.height;
 
-                // 1. 绘制背景视频、演示背景或暗色待机底色
-                if (state.demoMode) {
-                    drawDemoBackground(w, h, dt);
-                } else if (video.readyState >= 2 && video.videoWidth > 0) {
-                    // 确保画布尺寸与视频流同步
-                    if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-                        canvas.width = video.videoWidth;
-                        canvas.height = video.videoHeight;
+                        if (state.demoMode) {
+                            drawDemoBackground(w, h, dt);
+                        } else if (video && video.readyState >= 2 && video.videoWidth > 0) {
+                            if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+                                canvas.width = video.videoWidth;
+                                canvas.height = video.videoHeight;
+                            }
+                            ctx.save();
+                            if (state.isMirrored) {
+                                ctx.translate(canvas.width, 0);
+                                ctx.scale(-1, 1);
+                            }
+                            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                            ctx.restore();
+                        } else {
+                            ctx.fillStyle = '#09090b';
+                            ctx.fillRect(0, 0, w, h);
+                        }
+
+                        drawWatermark(canvas.width, canvas.height);
                     }
-                    ctx.save();
-                    if (state.isMirrored) {
-                        ctx.translate(canvas.width, 0);
-                        ctx.scale(-1, 1);
-                    }
-                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                    ctx.restore();
-                } else {
-                    // 摄像头尚未就绪时显示深色待机画面，水印依然实时跳动
-                    ctx.fillStyle = '#09090b';
-                    ctx.fillRect(0, 0, w, h);
+                } catch (err) {
+                    console.error('渲染循环异常:', err);
                 }
-
-                // 2. 叠加纯数字心率水印
-                drawWatermark(canvas.width, canvas.height);
-
                 requestAnimationFrame(renderLoop);
             }
 
-            // ================= 拍照功能 =================
+            // ================= 拍照与录像 =================
+            function triggerDownload(url, filename) {
+                try {
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                } catch (_) {}
+            }
+
+            function updateThumbnail() {
+                if (!state.lastMedia) return;
+                if (thumbImg) thumbImg.src = state.lastMedia.thumb;
+                if (btnLastCapture) btnLastCapture.classList.add('visible');
+                if (thumbPlaceholder) thumbPlaceholder.style.display = 'none';
+                if (thumbBadge) {
+                    if (state.lastMedia.type === 'video') thumbBadge.classList.add('visible');
+                    else thumbBadge.classList.remove('visible');
+                }
+            }
+
+            function openPreviewModal() {
+                if (!state.lastMedia || !previewModal) return;
+                previewModal.classList.add('open');
+                if (btnDownloadMedia) {
+                    btnDownloadMedia.href = state.lastMedia.url;
+                    btnDownloadMedia.download = state.lastMedia.filename;
+                }
+                if (state.lastMedia.type === 'photo') {
+                    if (modalTitle) modalTitle.textContent = '高清照片预览（已合成心率水印）';
+                    if (modalImg) {
+                        modalImg.src = state.lastMedia.url;
+                        modalImg.classList.add('visible');
+                    }
+                    if (modalVideo) {
+                        modalVideo.classList.remove('visible');
+                        modalVideo.pause();
+                    }
+                } else {
+                    if (modalTitle) modalTitle.textContent = '录像预览（已合成心率水印）';
+                    if (modalVideo) {
+                        modalVideo.src = state.lastMedia.url;
+                        modalVideo.classList.add('visible');
+                    }
+                    if (modalImg) modalImg.classList.remove('visible');
+                }
+            }
+
+            function closePreviewModal() {
+                if (previewModal) previewModal.classList.remove('open');
+                if (modalVideo) modalVideo.pause();
+            }
+
             function takePhoto() {
                 playShutterSound();
-                flashOverlay.classList.remove('flash-active');
-                void flashOverlay.offsetWidth;
-                flashOverlay.classList.add('flash-active');
-
+                if (flashOverlay) {
+                    flashOverlay.classList.remove('flash-active');
+                    void flashOverlay.offsetWidth;
+                    flashOverlay.classList.add('flash-active');
+                }
                 try {
                     const dataUrl = canvas.toDataURL('image/png', 1.0);
                     const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
                     const filename = `HR_Cam_${state.bpm}_${ts}.png`;
 
-                    state.lastMedia = {
-                        type: 'photo',
-                        url: dataUrl,
-                        filename,
-                        thumb: dataUrl
-                    };
-
+                    state.lastMedia = { type: 'photo', url: dataUrl, filename, thumb: dataUrl };
                     updateThumbnail();
                     openPreviewModal();
                     showToast('拍照成功，已合成心率水印', 'success');
@@ -913,21 +1814,11 @@
                 }
             }
 
-            // ================= 录像功能 =================
-            function toggleRecording() {
-                if (state.isRecording) {
-                    stopRecording();
-                } else {
-                    startRecording();
-                }
-            }
-
             function startRecording() {
-                if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+                if (!canvas || !canvas.captureStream || typeof MediaRecorder === 'undefined') {
                     showToast('当前浏览器不支持网页录像功能', 'warn');
                     return;
                 }
-
                 try {
                     const stream = canvas.captureStream(30);
                     const mimeTypes = [
@@ -945,13 +1836,10 @@
                     }
 
                     state.recordedChunks = [];
-                    const options = selectedMime ? { mimeType: selectedMime } : {};
-                    const recorder = new MediaRecorder(stream, options);
+                    const recorder = new MediaRecorder(stream, selectedMime ? { mimeType: selectedMime } : {});
 
                     recorder.ondataavailable = (e) => {
-                        if (e.data && e.data.size > 0) {
-                            state.recordedChunks.push(e.data);
-                        }
+                        if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
                     };
 
                     recorder.onstop = () => {
@@ -960,12 +1848,13 @@
                         const url = URL.createObjectURL(blob);
                         const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
                         const filename = `HR_Video_${ts}.${ext}`;
-                        const thumb = canvas.toDataURL('image/jpeg', 0.6);
+                        const thumb = canvas.toDataURL('image/jpeg', 0.65);
 
                         state.lastMedia = { type: 'video', url, filename, thumb };
                         updateThumbnail();
+                        triggerDownload(url, filename);
                         openPreviewModal();
-                        showToast('录像已保存，可点击下载', 'success');
+                        showToast('录像已完成并开始下载', 'success');
                     };
 
                     recorder.start(200);
@@ -973,18 +1862,15 @@
                     state.isRecording = true;
                     state.recStartTime = Date.now();
 
-                    // 更新 UI
-                    recIndicator.classList.remove('hidden');
-                    recIndicator.classList.add('flex');
-                    recBtnInner.classList.remove('rounded-full', 'w-5', 'h-5');
-                    recBtnInner.classList.add('rounded-sm', 'w-4', 'h-4');
+                    if (recIndicator) recIndicator.classList.add('active');
+                    if (btnRecord) btnRecord.classList.add('recording');
+                    if (recTimer) recTimer.textContent = '00:00';
 
-                    recTimer.textContent = '00:00';
                     state.recInterval = setInterval(() => {
                         const sec = Math.floor((Date.now() - state.recStartTime) / 1000);
                         const m = String(Math.floor(sec / 60)).padStart(2, '0');
                         const s = String(sec % 60).padStart(2, '0');
-                        recTimer.textContent = `${m}:${s}`;
+                        if (recTimer) recTimer.textContent = `${m}:${s}`;
                     }, 500);
 
                     showToast('开始录制带心率水印的视频', 'info');
@@ -996,191 +1882,112 @@
 
             function stopRecording() {
                 if (state.mediaRecorder && state.isRecording) {
-                    state.mediaRecorder.stop();
+                    try { state.mediaRecorder.stop(); } catch (_) {}
                     state.isRecording = false;
                     clearInterval(state.recInterval);
-
-                    recIndicator.classList.add('hidden');
-                    recIndicator.classList.remove('flex');
-                    recBtnInner.classList.add('rounded-full', 'w-5', 'h-5');
-                    recBtnInner.classList.remove('rounded-sm', 'w-4', 'h-4');
+                    if (recIndicator) recIndicator.classList.remove('active');
+                    if (btnRecord) btnRecord.classList.remove('recording');
                 }
             }
 
-            // ================= 缩略图与预览弹窗 =================
-            function updateThumbnail() {
-                if (!state.lastMedia) return;
-                thumbImg.src = state.lastMedia.thumb;
-                btnLastCapture.classList.remove('hidden');
-                thumbPlaceholder.classList.add('hidden');
-                if (state.lastMedia.type === 'video') {
-                    thumbBadge.classList.remove('hidden');
-                } else {
-                    thumbBadge.classList.add('hidden');
-                }
-            }
+            // ================= 优先绑定全部按钮与控件事件 =================
+            onClick('btnBluetooth', connectBluetoothHR);
+            onClick('btnBlePanel', connectBluetoothHR);
 
-            function openPreviewModal() {
-                if (!state.lastMedia) return;
-                previewModal.classList.remove('hidden');
-                btnDownloadMedia.href = state.lastMedia.url;
-                btnDownloadMedia.download = state.lastMedia.filename;
-
-                if (state.lastMedia.type === 'photo') {
-                    modalTitle.textContent = '高清照片预览（已合成心率水印）';
-                    modalImg.src = state.lastMedia.url;
-                    modalImg.classList.remove('hidden');
-                    modalVideo.classList.add('hidden');
-                    modalVideo.pause();
-                } else {
-                    modalTitle.textContent = '录像预览（已合成心率水印）';
-                    modalVideo.src = state.lastMedia.url;
-                    modalVideo.classList.remove('hidden');
-                    modalImg.classList.add('hidden');
-                }
-            }
-
-            function closePreviewModal() {
-                previewModal.classList.add('hidden');
-                modalVideo.pause();
-            }
-
-            // ================= 事件绑定 =================
-
-            // 全屏切换逻辑
-            function updateFullscreenUI() {
-                const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-                if (isFs) {
-                    iconFullscreenEnter.classList.add('hidden');
-                    iconFullscreenExit.classList.remove('hidden');
-                } else {
-                    iconFullscreenEnter.classList.remove('hidden');
-                    iconFullscreenExit.classList.add('hidden');
-                }
-            }
-
-            async function toggleFullscreen() {
-                try {
-                    const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-                    if (!isFs) {
-                        const docEl = document.documentElement;
-                        if (docEl.requestFullscreen) await docEl.requestFullscreen();
-                        else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
-                    } else {
-                        if (document.exitFullscreen) await document.exitFullscreen();
-                        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
-                    }
-                } catch (err) {
-                    console.warn('全屏切换受限:', err);
-                    showToast('当前浏览器环境不支持全屏或已被限制', 'warn');
-                }
-            }
-
-            btnFullscreen.addEventListener('click', toggleFullscreen);
-            document.addEventListener('fullscreenchange', updateFullscreenUI);
-            document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
-
-            // 蓝牙连接按钮（顶部栏 & 设置面板）
-            btnBluetooth.addEventListener('click', connectBluetoothHR);
-            btnBlePanel.addEventListener('click', connectBluetoothHR);
-
-            // 切换前后摄像头
-            btnSwitchCam.addEventListener('click', () => {
+            onClick('btnSwitchCam', () => {
                 state.currentFacingMode = state.currentFacingMode === 'user' ? 'environment' : 'user';
                 state.isMirrored = state.currentFacingMode === 'user';
                 showToast(`已切换至${state.currentFacingMode === 'user' ? '前置' : '后置'}摄像头`, 'info');
                 startCamera();
             });
 
-            // 镜像翻转
-            btnMirror.addEventListener('click', () => {
+            onClick('btnMirror', () => {
                 state.isMirrored = !state.isMirrored;
                 showToast(state.isMirrored ? '已开启画面镜像' : '已关闭画面镜像', 'info');
             });
 
-            // 设置面板开关
-            btnSettings.addEventListener('click', () => {
-                settingsPanel.classList.remove('translate-x-full');
-            });
-            btnCloseSettings.addEventListener('click', () => {
-                settingsPanel.classList.add('translate-x-full');
-            });
+            onClick('btnFullscreen', toggleFullscreen);
+            document.addEventListener('fullscreenchange', updateFullscreenUI);
+            document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
 
-            // 模拟心率调节
-            sliderSimBpm.addEventListener('input', (e) => {
-                state.simBaseBpm = parseInt(e.target.value, 10);
-                simBpmVal.textContent = state.simBaseBpm;
-                if (!state.bleConnected) {
-                    state.bpm = state.simBaseBpm;
-                }
-            });
-            toggleFluctuate.addEventListener('change', (e) => {
-                state.fluctuate = e.target.checked;
-            });
+            onClick('btnSettings', openSettings);
+            onClick('btnCloseSettings', closeSettings);
+            onClick('settingsBackdrop', closeSettings);
 
-            // 水印风格切换
-            document.querySelectorAll('.style-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    state.style = btn.dataset.style;
-                    document.querySelectorAll('.style-btn').forEach(b => {
-                        b.className = 'style-btn py-2.5 px-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 text-xs font-medium transition';
-                    });
-                    btn.className = 'style-btn py-2.5 px-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition';
-                });
-            });
-
-            // 水印位置切换
-            document.querySelectorAll('.pos-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    state.position = btn.dataset.pos;
-                    document.querySelectorAll('.pos-btn').forEach(b => {
-                        b.className = 'pos-btn py-2 rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 text-xs font-medium hover:bg-zinc-800 transition';
-                    });
-                    btn.className = 'pos-btn py-2 rounded-xl border border-rose-500 bg-rose-500/20 text-white text-xs font-semibold transition';
-                });
-            });
-
-            // 透明度、缩放调节
-            sliderOpacity.addEventListener('input', (e) => {
-                const val = parseInt(e.target.value, 10);
-                state.opacity = val / 100;
-                opacityVal.textContent = `${val}%`;
-            });
-            sliderScale.addEventListener('input', (e) => {
-                const val = parseInt(e.target.value, 10);
-                state.scale = val / 100;
-                scaleVal.textContent = `${val}%`;
-            });
-
-            // 演示背景与重试
-            btnRetryCam.addEventListener('click', startCamera);
-            btnDemoMode.addEventListener('click', enableDemoMode);
-            btnToggleDemoInSettings.addEventListener('click', () => {
+            onClick('btnRetryCam', startCamera);
+            onClick('btnDemoMode', enableDemoMode);
+            onClick('btnToggleDemoInSettings', () => {
+                closeSettings();
                 if (state.demoMode) startCamera();
                 else enableDemoMode();
             });
 
-            // 快门、录像与预览弹窗
-            btnShutter.addEventListener('click', takePhoto);
-            btnRecord.addEventListener('click', toggleRecording);
-            btnLastCapture.addEventListener('click', openPreviewModal);
-            btnCloseModal.addEventListener('click', closePreviewModal);
-            btnCloseModal2.addEventListener('click', closePreviewModal);
+            onClick('btnShutter', takePhoto);
+            onClick('btnRecord', () => {
+                if (state.isRecording) stopRecording();
+                else startRecording();
+            });
 
-            // ================= 初始化启动 =================
-            function initApp() {
+            onClick('btnLastCapture', openPreviewModal);
+            onClick('btnCloseModal', closePreviewModal);
+            onClick('btnCloseModal2', closePreviewModal);
+
+            // 模拟心率与滑块绑定
+            if (sliderSimBpm) {
+                sliderSimBpm.addEventListener('input', (e) => {
+                    state.simBaseBpm = parseInt(e.target.value, 10) || 84;
+                    if (simBpmVal) simBpmVal.textContent = String(state.simBaseBpm);
+                    if (!state.bleConnected) state.bpm = state.simBaseBpm;
+                });
+            }
+
+            if (toggleFluctuate) {
+                toggleFluctuate.addEventListener('change', (e) => {
+                    state.fluctuate = !!e.target.checked;
+                });
+            }
+
+            if (sliderOpacity) {
+                sliderOpacity.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value, 10) || 96;
+                    state.opacity = val / 100;
+                    if (opacityVal) opacityVal.textContent = `${val}%`;
+                });
+            }
+
+            if (sliderScale) {
+                sliderScale.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value, 10) || 120;
+                    state.scale = val / 100;
+                    if (scaleVal) scaleVal.textContent = `${val}%`;
+                });
+            }
+
+            // 风格与位置选择按钮
+            document.querySelectorAll('.style-btn').forEach((btn) => {
+                onClick(btn, () => {
+                    state.style = btn.dataset.style || 'hud';
+                    document.querySelectorAll('.style-btn').forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+                });
+            });
+
+            document.querySelectorAll('.pos-btn').forEach((btn) => {
+                onClick(btn, () => {
+                    state.position = btn.dataset.pos || 'bl';
+                    document.querySelectorAll('.pos-btn').forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+                });
+            });
+
+            // ================= 初始化画布、渲染循环与摄像头 =================
+            if (canvas) {
                 canvas.width = window.innerWidth > window.innerHeight ? 1280 : 720;
                 canvas.height = window.innerWidth > window.innerHeight ? 720 : 1280;
-                requestAnimationFrame(renderLoop);
-                startCamera();
             }
-
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', initApp);
-            } else {
-                initApp();
-            }
-        })();
+            requestAnimationFrame(renderLoop);
+            startCamera();
+        });
     </script>
 </body>
 </html>
