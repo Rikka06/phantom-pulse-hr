@@ -2219,6 +2219,8 @@
 
             // ================= 核心：绘制纯数字超大心率水印 =================
             function drawWatermark(w, h) {
+                if (!ctx || !w || !h) return;
+
                 const baseUnit = Math.min(w, h) / 720;
                 const dragBoost = state.isDraggingWm ? 1.035 : 1.0;
                 const sc = baseUnit * state.scale * dragBoost;
@@ -2599,7 +2601,8 @@
 
                 state.bleCharacteristic = characteristic;
                 state.bleDeviceName = device.name || '蓝牙心率设备';
-                state.bleLastPacketAt = Date.now();
+                state.bleLastPacketAt = 0; // 首帧直接采纳，不被异常跳点滤波器误拦截
+                state.pendingOutlierBpm = null;
                 state.bleReconnectAttempt = 0;
                 state.bleState = 'connected';
                 state.bleBatteryLevel = null;
@@ -2683,7 +2686,9 @@
                 const contactBits = (flags >> 1) & 0x03;
                 state.bleContactDetected = contactBits === 2 ? false : (contactBits === 3 ? true : null);
 
-                state.bleLastPacketAt = Date.now();
+                const now = Date.now();
+                const hadPreviousPacket = state.bleLastPacketAt > 0;
+                state.bleLastPacketAt = now;
                 if (state.bleState === 'stale') {
                     state.bleState = 'connected';
                 }
@@ -2691,9 +2696,8 @@
 
                 if (hr < 30 || hr > 240) return;
 
-                // 异常瞬时跳点滤波：单帧突变 >35 BPM 需二次确认
-                const now = Date.now();
-                if (Math.abs(hr - state.bpm) > 35 && state.bleLastPacketAt > 0) {
+                // 异常瞬时跳点滤波：连接稳定后，单帧突变 >35 BPM 需二次确认
+                if (hadPreviousPacket && Math.abs(hr - state.bpm) > 35) {
                     if (state.pendingOutlierBpm !== null && Math.abs(hr - state.pendingOutlierBpm) <= 18 && (now - state.pendingOutlierAt) < 2500) {
                         state.bpm = hr;
                         state.pendingOutlierBpm = null;
@@ -2714,6 +2718,8 @@
                 state.bleDeviceName = '';
                 state.bleBatteryLevel = null;
                 state.bleContactDetected = null;
+                state.bleLastPacketAt = 0;
+                state.pendingOutlierBpm = null;
                 state.bleReconnectAttempt = 0;
                 updateBleUI();
             }
@@ -2767,7 +2773,7 @@
             // 模拟波动 + 蓝牙超时看门狗
             setInterval(() => {
                 const now = Date.now();
-                if (state.bleState === 'connected' && now - state.bleLastPacketAt > 5500) {
+                if (state.bleState === 'connected' && state.bleLastPacketAt > 0 && now - state.bleLastPacketAt > 5500) {
                     state.bleState = 'stale';
                     updateBleUI();
                 } else if (state.bleState === 'sim' && now - state.externalBroadcastAt > 5000) {
@@ -2785,31 +2791,35 @@
             let lastFrameTime = performance.now();
 
             function renderLoop(now) {
-                const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
-                lastFrameTime = now;
+                try {
+                    const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+                    lastFrameTime = now;
 
-                state.beatPhase = (state.beatPhase + (state.bpm / 60) * dt) % 1;
+                    state.beatPhase = (state.beatPhase + (state.bpm / 60) * dt) % 1;
 
-                if (state.demoMode) {
-                    const sz = getTargetCanvasSize(1280, 720);
-                    if (canvas.width !== sz.w || canvas.height !== sz.h) {
-                        canvas.width = sz.w;
-                        canvas.height = sz.h;
+                    if (state.demoMode) {
+                        const sz = getTargetCanvasSize(1280, 720);
+                        if (canvas.width !== sz.w || canvas.height !== sz.h) {
+                            canvas.width = sz.w;
+                            canvas.height = sz.h;
+                        }
+                        drawDemoBackground(canvas.width, canvas.height, dt);
+                    } else if (video.readyState >= 2 && video.videoWidth > 0) {
+                        const sz = getTargetCanvasSize(video.videoWidth, video.videoHeight);
+                        if (canvas.width !== sz.w || canvas.height !== sz.h) {
+                            canvas.width = sz.w;
+                            canvas.height = sz.h;
+                        }
+                        drawVideoCover(video, canvas.width, canvas.height, state.isMirrored);
+                    } else {
+                        ctx.fillStyle = '#07080b';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
                     }
-                    drawDemoBackground(canvas.width, canvas.height, dt);
-                } else if (video.readyState >= 2 && video.videoWidth > 0) {
-                    const sz = getTargetCanvasSize(video.videoWidth, video.videoHeight);
-                    if (canvas.width !== sz.w || canvas.height !== sz.h) {
-                        canvas.width = sz.w;
-                        canvas.height = sz.h;
-                    }
-                    drawVideoCover(video, canvas.width, canvas.height, state.isMirrored);
-                } else {
-                    ctx.fillStyle = '#07080b';
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                    drawWatermark(canvas.width, canvas.height);
+                } catch (err) {
+                    console.error('渲染循环异常:', err);
                 }
-
-                drawWatermark(canvas.width, canvas.height);
                 requestAnimationFrame(renderLoop);
             }
 
@@ -3190,6 +3200,7 @@
             btnRetryCam.addEventListener('click', startCamera);
             btnDemoMode.addEventListener('click', enableDemoMode);
             btnToggleDemoInSettings.addEventListener('click', () => {
+                setDrawerOpen(false);
                 if (state.demoMode) startCamera();
                 else enableDemoMode();
             });
